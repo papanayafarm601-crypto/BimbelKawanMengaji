@@ -1,0 +1,2291 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BIMBEL KAWAN MENGAJI - Sistem Informasi Pendidikan & Administrasi</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Chart.js untuk Grafik Perkembangan -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .print-area { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+
+  <!-- Toast Notifikasi -->
+  <div id="toast-box" class="no-print fixed bottom-5 right-5 z-50 hidden px-5 py-3.5 rounded-2xl shadow-xl text-white font-semibold text-sm transition-all"></div>
+
+  <!-- Layout Utama -->
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Header Mobile -->
+    <header class="no-print lg:hidden bg-emerald-800 text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-md">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 bg-amber-400 text-emerald-950 rounded-xl flex items-center justify-center font-extrabold text-lg">📖</div>
+        <div>
+          <h1 id="mobile-brand-name" class="font-extrabold text-sm leading-tight">BIMBEL KAWAN MENGAJI</h1>
+          <p id="mobile-role-info" class="text-[11px] text-emerald-200">Admin Utama</p>
+        </div>
+      </div>
+      <button onclick="toggleSidebar()" class="p-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 font-bold text-sm">
+        ☰ Menu
+      </button>
+    </header>
+
+    <!-- Backdrop Mobile -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="no-print fixed inset-0 bg-black/50 z-30 hidden lg:hidden"></div>
+
+    <!-- Sidebar Navigasi -->
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-72 bg-emerald-900 text-white transform -translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 flex flex-col shrink-0">
+      <div class="p-5 border-b border-emerald-800 flex items-center gap-3">
+        <div class="w-11 h-11 bg-gradient-to-br from-amber-400 to-amber-500 text-emerald-950 rounded-xl flex items-center justify-center font-extrabold text-xl shadow">📖</div>
+        <div class="min-w-0">
+          <h2 id="sidebar-brand-name" class="font-extrabold text-sm tracking-tight text-white truncate">BIMBEL KAWAN MENGAJI</h2>
+          <p id="sidebar-academic-year" class="text-xs text-amber-300 font-medium">TA 2026 / 2027</p>
+        </div>
+      </div>
+
+      <!-- Ganti Peran Pengguna (RBAC) -->
+      <div class="px-4 py-3 bg-emerald-950/60 border-b border-emerald-800">
+        <label class="block text-[10px] uppercase tracking-wider text-emerald-300 font-bold mb-1">
+          Aktif Sebagai (Hak Akses):
+        </label>
+        <select id="role-switcher" onchange="switchUserRole(this.value)" class="w-full bg-emerald-800 text-white text-xs rounded-xl px-3 py-2 border border-emerald-700 outline-none focus:border-amber-400">
+          <option value="ADMIN">Admin Utama (Akses Penuh)</option>
+          <option value="KEPALA_LEMBAGA">Kepala Lembaga (Monitoring & ACC)</option>
+          <option value="GURU">Guru / Ustaz / Ustazah</option>
+          <option value="KEUANGAN">Petugas Administrasi / Keuangan</option>
+        </select>
+      </div>
+
+      <!-- Menu Navigasi -->
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm"></nav>
+
+      <!-- Info Penyimpanan -->
+      <div class="p-4 border-t border-emerald-800 text-[11px] text-emerald-200 text-center">
+        Data tersimpan otomatis & permanen di perangkat Anda
+      </div>
+    </aside>
+
+    <!-- Konten Utama -->
+    <main id="main-content" class="flex-1 min-w-0 p-4 md:p-6 lg:p-8 max-w-7xl mx-auto w-full"></main>
+  </div>
+
+  <!-- Modal Global -->
+  <div id="global-modal" class="no-print fixed inset-0 bg-black/60 z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div id="global-modal-body" class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. MASTER DATA (37 SURAH JUZ 30, 11 SURAH JUZ 29, 11 ASPEK TAHSIN, PROGRAM)
+    // =========================================================================
+    const JUZ_29_SURAHS = [
+      { no: 67, name: "Al-Mulk", ayat: 30 }, { no: 68, name: "Al-Qalam", ayat: 52 },
+      { no: 69, name: "Al-Haqqah", ayat: 52 }, { no: 70, name: "Al-Ma'arij", ayat: 44 },
+      { no: 71, name: "Nuh", ayat: 28 }, { no: 72, name: "Al-Jinn", ayat: 28 },
+      { no: 73, name: "Al-Muzzammil", ayat: 20 }, { no: 74, name: "Al-Muddassir", ayat: 56 },
+      { no: 75, name: "Al-Qiyamah", ayat: 40 }, { no: 76, name: "Al-Insan", ayat: 31 },
+      { no: 77, name: "Al-Mursalat", ayat: 50 }
+    ];
+
+    const JUZ_30_SURAHS = [
+      { no: 78, name: "An-Naba'", ayat: 40 }, { no: 79, name: "An-Nazi'at", ayat: 46 },
+      { no: 80, name: "'Abasa", ayat: 42 }, { no: 81, name: "At-Takwir", ayat: 29 },
+      { no: 82, name: "Al-Infitar", ayat: 19 }, { no: 83, name: "Al-Mutaffifin", ayat: 36 },
+      { no: 84, name: "Al-Insyiqaq", ayat: 25 }, { no: 85, name: "Al-Buruj", ayat: 22 },
+      { no: 86, name: "At-Tariq", ayat: 17 }, { no: 87, name: "Al-A'la", ayat: 19 },
+      { no: 88, name: "Al-Ghasyiyah", ayat: 26 }, { no: 89, name: "Al-Fajr", ayat: 30 },
+      { no: 90, name: "Al-Balad", ayat: 20 }, { no: 91, name: "Asy-Syams", ayat: 15 },
+      { no: 92, name: "Al-Lail", ayat: 21 }, { no: 93, name: "Ad-Duha", ayat: 11 },
+      { no: 94, name: "Al-Insyirah", ayat: 8 }, { no: 95, name: "At-Tin", ayat: 8 },
+      { no: 96, name: "Al-'Alaq", ayat: 19 }, { no: 97, name: "Al-Qadr", ayat: 5 },
+      { no: 98, name: "Al-Bayyinah", ayat: 8 }, { no: 99, name: "Az-Zalzalah", ayat: 8 },
+      { no: 100, name: "Al-'Adiyat", ayat: 11 }, { no: 101, name: "Al-Qari'ah", ayat: 11 },
+      { no: 102, name: "At-Takasur", ayat: 8 }, { no: 103, name: "Al-'Asr", ayat: 3 },
+      { no: 104, name: "Al-Humazah", ayat: 9 }, { no: 105, name: "Al-Fil", ayat: 5 },
+      { no: 106, name: "Quraisy", ayat: 4 }, { no: 107, name: "Al-Ma'un", ayat: 7 },
+      { no: 108, name: "Al-Kausar", ayat: 3 }, { no: 109, name: "Al-Kafirun", ayat: 6 },
+      { no: 110, name: "An-Nasr", ayat: 3 }, { no: 111, name: "Al-Lahab", ayat: 5 },
+      { no: 112, name: "Al-Ikhlas", ayat: 4 }, { no: 113, name: "Al-Falaq", ayat: 5 },
+      { no: 114, name: "An-Nas", ayat: 6 }
+    ];
+
+    const ALL_TAHFIZ_SURAHS = [...JUZ_29_SURAHS, ...JUZ_30_SURAHS];
+
+    const TAHSIN_ASPECTS = [
+      "Pengenalan huruf hijaiyah", "Makharijul huruf", "Sifat-sifat huruf",
+      "Panjang dan pendek bacaan", "Hukum nun sukun dan tanwin", "Hukum mim sukun",
+      "Hukum mad", "Ghunnah", "Waqaf dan ibtida",
+      "Kelancaran membaca Al-Qur'an", "Penerapan tajwid"
+    ];
+
+    const PROGRAMS = [
+      "Bimbingan Belajar",
+      "Tahfiz Juz 30",
+      "Tahfiz Juz 29",
+      "Kelas Iqro' 1–6",
+      "Kelas Tahsin Al-Qur'an"
+    ];
+
+    const BULAN_LIST = [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ];
+
+    // =========================================================================
+    // 2. DATABASE LOKAL PERMANEN (LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'bkm_html_webapp_db_v1';
+
+    const DEFAULT_DB = {
+      settings: {
+        name: "BIMBEL KAWAN MENGAJI",
+        tagline: "Cerdas Akademik, Fasih Mengaji, Berakhlak Qur'ani",
+        address: "Jl. Pendidikan Islami No. 12, Kel. Sejahtera, Kec. Cendekia",
+        whatsapp: "6281234567890",
+        leaderName: "Ust. H. Ahmad Fauzi, S.Pd.I., M.Ag.",
+        coordinatorName: "Ustazah Siti Aminah, S.Pd.",
+        academicYear: "2026 / 2027",
+        bankAccount: "BSI 7123456789 a.n. Bimbel Kawan Mengaji"
+      },
+      teachers: [
+        { id: 't1', name: 'Ust. Muhammad Ridwan, Lc.', phone: '081298765432', address: 'Jl. Melati No. 5', fields: ['Tahfiz Juz 30', "Kelas Tahsin Al-Qur'an"], groups: 'A & B', scheduleNote: 'Senin-Rabu (Sore), Kamis-Sabtu (Malam)', username: 'ridwan' },
+        { id: 't2', name: 'Ustazah Nurul Hidayah, S.Pd.', phone: '081345678901', address: 'Jl. Kenanga No. 18', fields: ['Bimbingan Belajar', "Kelas Iqro' 1–6"], groups: 'A & B', scheduleNote: 'Senin-Rabu (Malam), Kamis-Sabtu (Sore)', username: 'nurul' }
+      ],
+      students: [
+        {
+          id: 's1', nis: 'BKM-2026-001', name: 'Aisyah Putri Azzahra', gender: 'Perempuan',
+          birthPlace: 'Sumbawa', birthDate: '2016-05-14', address: 'Jl. Merpati No. 21',
+          schoolOrigin: 'SDIT Insan Kamil', schoolGrade: 'Kelas 4 SD',
+          fatherName: 'Budi Santoso', motherName: 'Rina Marlina', parentWhatsapp: '081234567801',
+          programs: ['Bimbingan Belajar', 'Tahfiz Juz 30'], group: 'A', days: 'Senin, Selasa, Rabu',
+          timeSlot: 'Sore', joinDate: '2026-01-10', status: 'Aktif',
+          tahfizExamPassed: false, tahfizApproved: false, iqroCompleted: true
+        },
+        {
+          id: 's2', nis: 'BKM-2026-002', name: 'Muhammad Fatih Al-Ghazali', gender: 'Laki-laki',
+          birthPlace: 'Mataram', birthDate: '2017-08-22', address: 'Jl. Cempaka No. 8',
+          schoolOrigin: 'SDN 1 Kota', schoolGrade: 'Kelas 3 SD',
+          fatherName: 'Hendra Wijaya', motherName: 'Dewi Sartika', parentWhatsapp: '081234567802',
+          programs: ["Kelas Iqro' 1–6", 'Bimbingan Belajar'], group: 'A', days: 'Senin, Selasa, Rabu',
+          timeSlot: 'Malam', joinDate: '2026-02-01', status: 'Aktif',
+          tahfizExamPassed: false, tahfizApproved: false, iqroCompleted: false
+        },
+        {
+          id: 's3', nis: 'BKM-2026-003', name: 'Zaidan Al-Khawarizmi', gender: 'Laki-laki',
+          birthPlace: 'Sumbawa', birthDate: '2015-03-11', address: 'Jl. Anggrek No. 14',
+          schoolOrigin: 'MI Al-Azhar', schoolGrade: 'Kelas 5 SD',
+          fatherName: 'Agus Salim', motherName: 'Fitriani', parentWhatsapp: '081234567803',
+          programs: ["Kelas Tahsin Al-Qur'an", 'Tahfiz Juz 30', 'Tahfiz Juz 29'], group: 'B', days: 'Kamis, Jumat, Sabtu',
+          timeSlot: 'Sore', joinDate: '2026-01-15', status: 'Aktif',
+          tahfizExamPassed: true, tahfizApproved: true, tahfiz29ExamPassed: false, tahfiz29Approved: false, iqroCompleted: true
+        },
+        {
+          id: 's4', nis: 'BKM-2026-004', name: 'Khadijah Humaira', gender: 'Perempuan',
+          birthPlace: 'Bima', birthDate: '2018-11-02', address: 'Jl. Dahlia No. 3',
+          schoolOrigin: 'SDIT Al-Manar', schoolGrade: 'Kelas 2 SD',
+          fatherName: 'Syaiful Bahri', motherName: 'Nurlaila', parentWhatsapp: '081234567804',
+          programs: ["Kelas Iqro' 1–6"], group: 'B', days: 'Kamis, Jumat, Sabtu',
+          timeSlot: 'Malam', joinDate: '2026-03-05', status: 'Aktif',
+          tahfizExamPassed: false, tahfizApproved: false, iqroCompleted: false
+        }
+      ],
+      schedules: [
+        { id: 'sch1', group: 'A', days: 'Senin, Selasa, Rabu', timeSlot: 'Sore', startTime: '16:00', endTime: '17:30', program: 'Tahfiz Juz 30', teacherId: 't1' },
+        { id: 'sch2', group: 'A', days: 'Senin, Selasa, Rabu', timeSlot: 'Malam', startTime: '18:30', endTime: '20:00', program: 'Bimbingan Belajar', teacherId: 't2' },
+        { id: 'sch3', group: 'B', days: 'Kamis, Jumat, Sabtu', timeSlot: 'Sore', startTime: '16:00', endTime: '17:30', program: "Kelas Tahsin Al-Qur'an", teacherId: 't1' },
+        { id: 'sch4', group: 'B', days: 'Kamis, Jumat, Sabtu', timeSlot: 'Malam', startTime: '18:30', endTime: '20:00', program: "Kelas Iqro' 1–6", teacherId: 't2' }
+      ],
+      students: [
+        {
+          id: 's1', nis: 'BKM-2026-001', name: 'Aisyah Putri Azzahra', gender: 'Perempuan',
+          birthPlace: 'Sumbawa', birthDate: '2016-05-14', address: 'Jl. Merpati No. 21',
+          schoolOrigin: 'SDIT Insan Kamil', schoolGrade: 'Kelas 4 SD',
+          fatherName: 'Budi Santoso', motherName: 'Rina Marlina', parentWhatsapp: '081234567801',
+          programs: ['Bimbingan Belajar', 'Tahfiz Juz 30'], group: 'A', days: 'Senin, Selasa, Rabu',
+          timeSlot: 'Sore', joinDate: '2026-01-10', status: 'Aktif',
+          tahfizExamPassed: false, tahfizApproved: false, iqroCompleted: true
+        },
+        {
+          id: 's2', nis: 'BKM-2026-002', name: 'Muhammad Fatih Al-Ghazali', gender: 'Laki-laki',
+          birthPlace: 'Mataram', birthDate: '2017-08-22', address: 'Jl. Cempaka No. 8',
+          schoolOrigin: 'SDN 1 Kota', schoolGrade: 'Kelas 3 SD',
+          fatherName: 'Hendra Wijaya', motherName: 'Dewi Sartika', parentWhatsapp: '081234567802',
+          programs: ["Kelas Iqro' 1–6", 'Bimbingan Belajar'], group: 'A', days: 'Senin, Selasa, Rabu',
+          timeSlot: 'Pagi', joinDate: '2026-02-01', status: 'Aktif',
+          tahfizExamPassed: false, tahfizApproved: false, iqroCompleted: false
+        },
+        {
+          id: 's3', nis: 'BKM-2026-003', name: 'Zaidan Al-Khawarizmi', gender: 'Laki-laki',
+          birthPlace: 'Sumbawa', birthDate: '2015-03-11', address: 'Jl. Anggrek No. 14',
+          schoolOrigin: 'MI Al-Azhar', schoolGrade: 'Kelas 5 SD',
+          fatherName: 'Agus Salim', motherName: 'Fitriani', parentWhatsapp: '081234567803',
+          programs: ["Kelas Tahsin Al-Qur'an", 'Tahfiz Juz 30', 'Tahfiz Juz 29'], group: 'B', days: 'Kamis, Jumat, Sabtu',
+          timeSlot: 'Sore', joinDate: '2026-01-15', status: 'Aktif',
+          tahfizExamPassed: true, tahfizApproved: true, tahfiz29ExamPassed: false, tahfiz29Approved: false, iqroCompleted: true
+        },
+        {
+          id: 's4', nis: 'BKM-2026-004', name: 'Khadijah Humaira', gender: 'Perempuan',
+          birthPlace: 'Bima', birthDate: '2018-11-02', address: 'Jl. Dahlia No. 3',
+          schoolOrigin: 'SDIT Al-Manar', schoolGrade: 'Kelas 2 SD',
+          fatherName: 'Syaiful Bahri', motherName: 'Nurlaila', parentWhatsapp: '081234567804',
+          programs: ["Kelas Iqro' 1–6"], group: 'B', days: 'Kamis, Jumat, Sabtu',
+          timeSlot: 'Pagi', joinDate: '2026-03-05', status: 'Aktif',
+          tahfizExamPassed: false, tahfizApproved: false, iqroCompleted: false
+        }
+      ],
+      schedules: [
+        { id: 'sch1', group: 'A', days: 'Senin, Selasa, Rabu', timeSlot: 'Pagi', startTime: '08:00', endTime: '10:00', program: 'Bimbingan Belajar', teacherId: 't2' },
+        { id: 'sch2', group: 'A', days: 'Senin, Selasa, Rabu', timeSlot: 'Sore', startTime: '16:00', endTime: '17:45', program: 'Tahfiz Juz 30', teacherId: 't1' },
+        { id: 'sch3', group: 'B', days: 'Kamis, Jumat, Sabtu', timeSlot: 'Pagi', startTime: '08:30', endTime: '10:30', program: "Kelas Iqro' 1–6", teacherId: 't2' },
+        { id: 'sch4', group: 'B', days: 'Kamis, Jumat, Sabtu', timeSlot: 'Sore', startTime: '16:00', endTime: '17:45', program: "Kelas Tahsin Al-Qur'an", teacherId: 't1' }
+      ],
+      subjects: ['Matematika', 'Bahasa Indonesia', 'IPA', 'Bahasa Inggris', 'Pendidikan Agama Islam'],
+      academic_results: [
+        { id: 'ac1', studentId: 's1', date: '2026-11-25', subject: 'Matematika', topic: 'Pecahan Senilai & Desimal', exerciseScore: 88, evalScore: 92, notes: 'Sangat cepat memahami konsep pecahan.', difficulty: 'Ketelitian soal cerita', recommendation: 'Latihan soal cerita rutin' },
+        { id: 'ac2', studentId: 's2', date: '2026-11-26', subject: 'Matematika', topic: 'Perkalian & Pembagian', exerciseScore: 82, evalScore: 85, notes: 'Hafal perkalian 1-7 dengan baik.', difficulty: 'Perkalian 8 dan 9', recommendation: 'Latihan mencongak 10 menit' }
+      ],
+      tahfiz_submissions: [
+        { id: 'th1', studentId: 's1', date: '2026-11-20', surahNo: 114, surahName: 'An-Nas', startAyat: 1, endAyat: 6, totalAyat: 6, fluency: 95, tajwid: 92, makhraj: 90, status: 'Tuntas', notes: 'Lancar dan makhraj sangat jelas.' },
+        { id: 'th2', studentId: 's1', date: '2026-11-24', surahNo: 113, surahName: 'Al-Falaq', startAyat: 1, endAyat: 5, totalAyat: 5, fluency: 92, tajwid: 90, makhraj: 88, status: 'Tuntas', notes: 'Qalqalah akhir ayat tepat.' },
+        { id: 'th3', studentId: 's1', date: '2026-11-29', surahNo: 78, surahName: "An-Naba'", startAyat: 1, endAyat: 20, totalAyat: 20, fluency: 85, tajwid: 84, makhraj: 86, status: 'Sedang menghafal', notes: 'Lanjutkan ayat 21-40 pekan depan.' },
+        ...JUZ_30_SURAHS.map((s, idx) => ({
+          id: 'th_s3_' + idx, studentId: 's3', date: '2026-11-15', surahNo: s.no, surahName: s.name,
+          startAyat: 1, endAyat: s.ayat, totalAyat: s.ayat, fluency: 94, tajwid: 93, makhraj: 95,
+          status: 'Tuntas', notes: 'Mutqin dan siap diujikan.'
+        })),
+        { id: 'th29_1', studentId: 's3', date: '2026-12-01', surahNo: 67, surahName: 'Al-Mulk', startAyat: 1, endAyat: 30, totalAyat: 30, fluency: 93, tajwid: 92, makhraj: 94, status: 'Tuntas', notes: 'Lancar dan mutqin.' },
+        { id: 'th29_2', studentId: 's3', date: '2026-12-02', surahNo: 68, surahName: 'Al-Qalam', startAyat: 1, endAyat: 25, totalAyat: 25, fluency: 88, tajwid: 87, makhraj: 90, status: 'Sedang menghafal', notes: 'Lanjutkan ayat 26-52.' }
+      ],
+      iqro_progress: [
+        { id: 'iq1', studentId: 's2', date: '2026-11-27', jilid: 3, page: 18, masteredPages: 18, material: "Harakat Dhammah & Mad Thabi'i", score: 88, fluency: 'Lancar', status: 'Sedang belajar', notes: 'Panjang pendek bacaan konsisten.' },
+        { id: 'iq2', studentId: 's4', date: '2026-11-28', jilid: 1, page: 24, masteredPages: 24, material: 'Huruf Dzal, Zai, dan Zho', score: 85, fluency: 'Lancar', status: 'Sedang belajar', notes: 'Perbanyak latihan pelafalan Zho.' }
+      ],
+      tahsin_assessments: [
+        { id: 'ts1', studentId: 's3', date: '2026-11-28', aspect: 'Makharijul huruf', score: 92, status: 'Sangat baik', notes: 'Huruf tenggorokan sudah sangat fasih.', recommendation: 'Pertahankan pada ayat panjang.' },
+        { id: 'ts2', studentId: 's3', date: '2026-11-28', aspect: 'Hukum nun sukun dan tanwin', score: 89, status: 'Baik', notes: 'Dengung ikhfa dan idgham tepat.', recommendation: 'Jaga kadar ghunnah 2 harakat.' }
+      ],
+      attendance: [
+        { id: 'att1', date: new Date().toISOString().split('T')[0], studentId: 's1', group: 'A', timeSlot: 'Sore', status: 'Hadir' },
+        { id: 'att2', date: new Date().toISOString().split('T')[0], studentId: 's2', group: 'A', timeSlot: 'Malam', status: 'Hadir' },
+        { id: 'att3', date: new Date().toISOString().split('T')[0], studentId: 's3', group: 'B', timeSlot: 'Sore', status: 'Hadir' },
+        { id: 'att4', date: new Date().toISOString().split('T')[0], studentId: 's4', group: 'B', timeSlot: 'Malam', status: 'Izin' }
+      ],
+      fee_rates: {
+        "Bimbingan Belajar": 150000,
+        "Tahfiz Juz 30": 100000,
+        "Tahfiz Juz 29": 100000,
+        "Kelas Iqro' 1–6": 85000,
+        "Kelas Tahsin Al-Qur'an": 110000
+      },
+      payments: [
+        { id: 'pay1', receiptNo: 'INV-202612-001', studentId: 's1', month: 'Desember', year: 2026, billedAmount: 250000, discount: 0, paidAmount: 250000, paymentDate: '2026-12-01', method: 'Transfer', receiver: 'Rahmawati, S.E.', status: 'Sudah bayar', notes: 'Lunas SPP Desember' },
+        { id: 'pay2', receiptNo: 'INV-202612-002', studentId: 's3', month: 'Desember', year: 2026, billedAmount: 210000, discount: 10000, paidAmount: 200000, paymentDate: '2026-12-02', method: 'Tunai', receiver: 'Rahmawati, S.E.', status: 'Sudah bayar', notes: 'Lunas + potongan saudara' },
+        { id: 'pay3', receiptNo: 'INV-202612-003', studentId: 's2', month: 'Desember', year: 2026, billedAmount: 235000, discount: 0, paidAmount: 0, paymentDate: '', method: '-', receiver: '-', status: 'Belum bayar', notes: 'Tagihan Desember' },
+        { id: 'pay4', receiptNo: 'INV-202612-004', studentId: 's4', month: 'Desember', year: 2026, billedAmount: 85000, discount: 0, paidAmount: 0, paymentDate: '', method: '-', receiver: '-', status: 'Belum bayar', notes: 'Tagihan Desember' }
+      ],
+      certificates: [
+        { id: 'cert1', certNo: 'SERT/BKM/XII/2026/001', studentId: 's3', type: 'Sertifikat Khatam Tahfiz Juz 30', issueDate: '2026-12-02', predicate: 'Mumtaz (Sangat Memuaskan)' }
+      ]
+    };
+
+    let db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || JSON.parse(JSON.stringify(DEFAULT_DB));
+    let currentRole = 'ADMIN';
+    let currentTab = 'dashboard';
+    let selectedStudentContext = db.students[0]?.id || 's1';
+    let chartInstances = [];
+
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function showToast(msg, isError = false) {
+      const box = document.getElementById('toast-box');
+      box.textContent = msg;
+      box.className = `no-print fixed bottom-5 right-5 z-50 px-5 py-3.5 rounded-2xl shadow-xl text-white font-semibold text-sm ${
+        isError ? 'bg-rose-600' : 'bg-emerald-800 border border-amber-400/50'
+      }`;
+      box.classList.remove('hidden');
+      setTimeout(() => box.classList.add('hidden'), 3500);
+    }
+
+    function formatRupiah(num) {
+      return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(Number(num) || 0);
+    }
+
+    function formatWAPhone(raw) {
+      let digits = String(raw || '').replace(/\D/g, '');
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      else if (digits.startsWith('8')) digits = '62' + digits;
+      return digits;
+    }
+
+    function openWhatsApp(phone, text) {
+      const formatted = formatWAPhone(phone);
+      if (!formatted) {
+        showToast('Nomor WhatsApp orang tua tidak valid!', true);
+        return;
+      }
+      window.open(`https://wa.me/${formatted}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    // =========================================================================
+    // 3. NAVIGASI & HAK AKSES PENGGUNA (RBAC)
+    // =========================================================================
+    const MENUS = [
+      { id: 'dashboard', label: 'Dashboard Utama', icon: '📊', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU', 'KEUANGAN'] },
+      { id: 'students', label: 'Data Siswa', icon: '👨‍🎓', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU', 'KEUANGAN'] },
+      { id: 'teachers', label: 'Guru & Ustaz/ah', icon: '🕌', roles: ['ADMIN', 'KEPALA_LEMBAGA'] },
+      { id: 'schedules', label: 'Program & Jadwal', icon: '🗓️', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU'] },
+      { id: 'bimbel', label: 'Bimbingan Belajar', icon: '📚', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU'] },
+      { id: 'tahfiz', label: 'Tahfiz Juz 30', icon: '📖', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU'] },
+      { id: 'tahfiz29', label: 'Tahfiz Juz 29', icon: '🕌', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU'] },
+      { id: 'iqro', label: "Kelas Iqro' 1–6", icon: '📗', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU'] },
+      { id: 'tahsin', label: "Tahsin Al-Qur'an", icon: '📘', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU'] },
+      { id: 'attendance', label: 'Absensi Siswa', icon: '✅', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU'] },
+      { id: 'payments', label: 'Pembayaran SPP', icon: '💰', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'KEUANGAN'] },
+      { id: 'reports', label: 'Laporan & WA Ortu', icon: '📲', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU'] },
+      { id: 'certificates', label: 'Sertifikat Islami', icon: '🏆', roles: ['ADMIN', 'KEPALA_LEMBAGA', 'GURU'] },
+      { id: 'settings', label: 'Pengaturan Lembaga', icon: '⚙️', roles: ['ADMIN', 'KEPALA_LEMBAGA'] }
+    ];
+
+    function toggleSidebar() {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      sb.classList.toggle('-translate-x-full');
+      bd.classList.toggle('hidden');
+    }
+
+    function switchUserRole(role) {
+      currentRole = role;
+      document.getElementById('mobile-role-info').textContent = role.replace('_', ' ');
+      const allowed = MENUS.filter(m => m.roles.includes(role));
+      if (!allowed.some(m => m.id === currentTab)) {
+        currentTab = allowed[0].id;
+      }
+      renderSidebar();
+      renderMain();
+      showToast(`Beralih hak akses ke: ${role.replace('_', ' ')}`);
+    }
+
+    function navigate(tabId) {
+      currentTab = tabId;
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (!sb.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+      renderSidebar();
+      renderMain();
+    }
+
+    function renderSidebar() {
+      document.getElementById('sidebar-brand-name').textContent = db.settings.name;
+      document.getElementById('mobile-brand-name').textContent = db.settings.name;
+      document.getElementById('sidebar-academic-year').textContent = `TA ${db.settings.academicYear}`;
+
+      const nav = document.getElementById('sidebar-nav');
+      const allowedMenus = MENUS.filter(m => m.roles.includes(currentRole));
+      nav.innerHTML = allowedMenus.map(m => {
+        const active = m.id === currentTab;
+        return `
+          <button onclick="navigate('${m.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium transition-all ${
+            active ? 'bg-amber-400 text-emerald-950 font-extrabold shadow' : 'text-emerald-100 hover:bg-emerald-800'
+          }">
+            <span class="text-base">${m.icon}</span>
+            <span class="truncate">${m.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function destroyCharts() {
+      chartInstances.forEach(c => c.destroy());
+      chartInstances = [];
+    }
+
+    function openModal(html) {
+      const modal = document.getElementById('global-modal');
+      document.getElementById('global-modal-body').innerHTML = html;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('global-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 4. RENDER HALAMAN UTAMA BERDASARKAN TAB AKTIF
+    // =========================================================================
+    function renderMain() {
+      destroyCharts();
+      const container = document.getElementById('main-content');
+      switch (currentTab) {
+        case 'dashboard': renderDashboard(container); break;
+        case 'students': renderStudents(container); break;
+        case 'teachers': renderTeachers(container); break;
+        case 'schedules': renderSchedules(container); break;
+        case 'bimbel': renderBimbel(container); break;
+        case 'tahfiz': renderTahfiz(container); break;
+        case 'tahfiz29': renderTahfiz29(container); break;
+        case 'iqro': renderIqro(container); break;
+        case 'tahsin': renderTahsin(container); break;
+        case 'attendance': renderAttendance(container); break;
+        case 'payments': renderPayments(container); break;
+        case 'reports': renderReports(container); break;
+        case 'certificates': renderCertificates(container); break;
+        case 'settings': renderSettings(container); break;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // A. DASHBOARD UTAMA (13 METRIK OTOMATIS + GRAFIK)
+    // -------------------------------------------------------------------------
+    function renderDashboard(el) {
+      const activeStudents = db.students.filter(s => s.status === 'Aktif');
+      const bimbelCnt = activeStudents.filter(s => s.programs.includes('Bimbingan Belajar')).length;
+      const tahfizCnt = activeStudents.filter(s => s.programs.includes('Tahfiz Juz 30')).length;
+      const tahfiz29Cnt = activeStudents.filter(s => s.programs.includes('Tahfiz Juz 29')).length;
+      const iqroCnt = activeStudents.filter(s => s.programs.includes("Kelas Iqro' 1–6")).length;
+      const tahsinCnt = activeStudents.filter(s => s.programs.includes("Kelas Tahsin Al-Qur'an")).length;
+
+      const khatamJuz30 = activeStudents.filter(s => {
+        const done = new Set(db.tahfiz_submissions.filter(sub => sub.studentId === s.id && sub.status === 'Tuntas' && sub.surahNo >= 78).map(x => x.surahNo));
+        return done.size >= 37 || s.tahfizApproved;
+      }).length;
+
+      const khatamJuz29 = activeStudents.filter(s => {
+        const done = new Set(db.tahfiz_submissions.filter(sub => sub.studentId === s.id && sub.status === 'Tuntas' && sub.surahNo >= 67 && sub.surahNo <= 77).map(x => x.surahNo));
+        return done.size >= 11 || s.tahfiz29Approved;
+      }).length;
+
+      const khatamIqro6 = activeStudents.filter(s => s.iqroCompleted || db.iqro_progress.some(p => p.studentId === s.id && p.jilid === 6 && p.status === 'Tuntas')).length;
+
+      const todayStr = new Date().toISOString().split('T')[0];
+      const todayAtt = db.attendance.filter(a => a.date === todayStr);
+      const hadirToday = todayAtt.filter(a => a.status === 'Hadir').length;
+
+      const monthPay = db.payments.filter(p => p.month === 'Desember' && p.year === 2026);
+      const paidCnt = monthPay.filter(p => p.status === 'Sudah bayar').length;
+      const unpaidCnt = monthPay.filter(p => p.status !== 'Sudah bayar' && p.status !== 'Mendapat keringanan').length;
+      const monthIncome = monthPay.reduce((acc, p) => acc + (Number(p.paidAmount) || 0), 0);
+      const totalArrears = db.payments.reduce((acc, p) => {
+        const net = Math.max(0, (Number(p.billedAmount) || 0) - (Number(p.discount) || 0));
+        return acc + Math.max(0, net - (Number(p.paidAmount) || 0));
+      }, 0);
+
+      const statsCards = [
+        { label: '1. Total Siswa Aktif', val: `${activeStudents.length} Siswa`, border: 'border-emerald-600' },
+        { label: '2. Total Guru & Ustaz/ah', val: `${db.teachers.length} Pengajar`, border: 'border-teal-600' },
+        { label: '3. Siswa Bimbingan Belajar', val: `${bimbelCnt} Siswa`, border: 'border-blue-600' },
+        { label: '4. Siswa Tahfiz Juz 30', val: `${tahfizCnt} Siswa`, border: 'border-emerald-700' },
+        { label: '5. Siswa Tahfiz Juz 29', val: `${tahfiz29Cnt} Siswa`, border: 'border-teal-700' },
+        { label: "6. Siswa Kelas Iqro' 1–6", val: `${iqroCnt} Siswa`, border: 'border-amber-500' },
+        { label: '7. Siswa Kelas Tahsin', val: `${tahsinCnt} Siswa`, border: 'border-purple-600' },
+        { label: '8. Khatam Juz 30 & Juz 29', val: `${khatamJuz30} (J30) • ${khatamJuz29} (J29)`, border: 'border-amber-600' },
+        { label: "9. Khatam Iqro' 6", val: `${khatamIqro6} Siswa`, border: 'border-lime-600' },
+        { label: '10. Kehadiran Hari Ini', val: `${hadirToday} / ${todayAtt.length} Hadir`, border: 'border-cyan-600' },
+        { label: '11. Sudah Bayar SPP (Des)', val: `${paidCnt} Siswa`, border: 'border-green-600' },
+        { label: '12. Belum Bayar SPP (Des)', val: `${unpaidCnt} Siswa`, border: 'border-rose-500' },
+        { label: '13. Pemasukan Bulan Ini', val: formatRupiah(monthIncome), border: 'border-emerald-800' },
+        { label: '14. Total Tunggakan SPP', val: formatRupiah(totalArrears), border: 'border-red-600' }
+      ];
+
+      el.innerHTML = `
+        <div class="space-y-6">
+          <div class="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 rounded-3xl p-6 md:p-8 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <span class="inline-block px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-semibold mb-2">
+                Assalamu'alaikum Warahmatullahi Wabarakatuh
+              </span>
+              <h1 class="text-2xl md:text-3xl font-extrabold">${db.settings.name}</h1>
+              <p class="text-emerald-100 text-sm mt-1">${db.settings.tagline}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="navigate('reports')" class="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold rounded-xl shadow text-sm">
+                📲 Kirim Laporan WA Ortu
+              </button>
+              <button onclick="navigate('attendance')" class="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white font-semibold rounded-xl border border-white/20 text-sm">
+                ✅ Input Absensi
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-800 mb-3">Ringkasan Statistik Lembaga Otomatis</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              ${statsCards.map(c => `
+                <div class="bg-white rounded-2xl p-4 border-l-4 ${c.border} shadow-sm">
+                  <p class="text-xs font-semibold text-slate-500">${c.label}</p>
+                  <p class="text-xl font-extrabold text-slate-800 mt-1">${c.val}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-800 mb-2">Grafik Perkembangan Siswa per Program</h3>
+              <canvas id="chartStudents" height="180"></canvas>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-800 mb-2">Grafik Pemasukan Iuran & Tunggakan Bulanan</h3>
+              <canvas id="chartFinance" height="180"></canvas>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const ctx1 = document.getElementById('chartStudents');
+      if (ctx1) {
+        chartInstances.push(new Chart(ctx1, {
+          type: 'line',
+          data: {
+            labels: ['Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+            datasets: [
+              { label: 'Tahfiz Juz 30', data: [10, 12, 15, 18, 20, tahfizCnt + 20], borderColor: '#059669', tension: 0.3 },
+              { label: 'Tahfiz Juz 29', data: [2, 3, 4, 5, 6, tahfiz29Cnt + 6], borderColor: '#0d9488', tension: 0.3 },
+              { label: 'Bimbel', data: [12, 14, 16, 19, 22, bimbelCnt + 22], borderColor: '#2563eb', tension: 0.3 },
+              { label: "Iqro' 1–6", data: [14, 16, 19, 21, 24, iqroCnt + 24], borderColor: '#d97706', tension: 0.3 }
+            ]
+          }
+        }));
+      }
+
+      const ctx2 = document.getElementById('chartFinance');
+      if (ctx2) {
+        chartInstances.push(new Chart(ctx2, {
+          type: 'bar',
+          data: {
+            labels: ['Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+            datasets: [
+              { label: 'Pemasukan SPP (Rp)', data: [3100000, 3500000, 3900000, 4200000, 4600000, monthIncome], backgroundColor: '#047857', borderRadius: 6 },
+              { label: 'Tunggakan (Rp)', data: [400000, 350000, 250000, 200000, 150000, totalArrears], backgroundColor: '#e11d48', borderRadius: 6 }
+            ]
+          }
+        }));
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // B. DATA SISWA (CRUD LENGKAP, MULTI-PROGRAM, NIS OTOMATIS, FILTER & CETAK)
+    // -------------------------------------------------------------------------
+    function renderStudents(el) {
+      const canEdit = ['ADMIN', 'KEPALA_LEMBAGA'].includes(currentRole);
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-800">Manajemen Data Siswa</h1>
+              <p class="text-sm text-slate-500">Satu siswa dapat mengikuti lebih dari satu program pembelajaran</p>
+            </div>
+            <div class="no-print flex gap-2">
+              <button onclick="window.print()" class="px-4 py-2 bg-white border border-slate-300 rounded-xl text-sm font-semibold">🖨️ Cetak Data</button>
+              ${canEdit ? `<button onclick="openStudentForm()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-sm font-bold shadow">+ Tambah Siswa</button>` : ''}
+            </div>
+          </div>
+
+          <div class="no-print bg-white p-4 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input id="stu-search" oninput="filterStudentsTable()" type="text" placeholder="Cari nama siswa / NIS / sekolah..." class="px-3.5 py-2 rounded-xl border text-sm" />
+            <select id="stu-prog-filter" onchange="filterStudentsTable()" class="px-3.5 py-2 rounded-xl border text-sm">
+              <option value="Semua">Semua Program</option>
+              ${PROGRAMS.map(p => `<option value="${p}">${p}</option>`).join('')}
+            </select>
+            <select id="stu-group-filter" onchange="filterStudentsTable()" class="px-3.5 py-2 rounded-xl border text-sm">
+              <option value="Semua">Semua Kelompok</option>
+              <option value="A">Kelompok A (Senin-Rabu)</option>
+              <option value="B">Kelompok B (Kamis-Sabtu)</option>
+            </select>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-emerald-900 text-white uppercase">
+                  <th class="p-3.5">NIS & Nama Siswa</th>
+                  <th class="p-3.5">Sekolah</th>
+                  <th class="p-3.5">Program Diikuti</th>
+                  <th class="p-3.5">Kelompok & Jadwal</th>
+                  <th class="p-3.5">Orang Tua & WA</th>
+                  <th class="p-3.5">Status</th>
+                  ${canEdit ? `<th class="no-print p-3.5 text-center">Aksi</th>` : ''}
+                </tr>
+              </thead>
+              <tbody id="students-tbody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      filterStudentsTable();
+    }
+
+    function filterStudentsTable() {
+      const q = (document.getElementById('stu-search')?.value || '').toLowerCase();
+      const prog = document.getElementById('stu-prog-filter')?.value || 'Semua';
+      const grp = document.getElementById('stu-group-filter')?.value || 'Semua';
+      const canEdit = ['ADMIN', 'KEPALA_LEMBAGA'].includes(currentRole);
+
+      const list = db.students.filter(s => {
+        const matchQ = s.name.toLowerCase().includes(q) || s.nis.toLowerCase().includes(q) || (s.schoolOrigin || '').toLowerCase().includes(q);
+        const matchP = prog === 'Semua' || s.programs.includes(prog);
+        const matchG = grp === 'Semua' || s.group === grp;
+        return matchQ && matchP && matchG;
+      });
+
+      const tbody = document.getElementById('students-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = list.map(s => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3.5">
+            <span class="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">${s.nis}</span>
+            <p class="font-bold text-slate-800 text-sm mt-0.5">${s.name}</p>
+            <p class="text-slate-500">${s.gender} • ${s.birthPlace}, ${s.birthDate}</p>
+          </td>
+          <td class="p-3.5">
+            <p class="font-semibold">${s.schoolOrigin || '-'}</p>
+            <p class="text-slate-500">${s.schoolGrade || '-'}</p>
+          </td>
+          <td class="p-3.5">
+            <div class="flex flex-wrap gap-1">
+              ${s.programs.map(p => `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">${p}</span>`).join('')}
+            </div>
+          </td>
+          <td class="p-3.5">
+            <p class="font-bold">Kelompok ${s.group} (${s.timeSlot})</p>
+            <p class="text-slate-500">${s.days}</p>
+          </td>
+          <td class="p-3.5">
+            <p>Ayah: ${s.fatherName || '-'} | Ibu: ${s.motherName || '-'}</p>
+            <a href="https://wa.me/${formatWAPhone(s.parentWhatsapp)}" target="_blank" class="text-emerald-700 font-bold underline">📱 ${s.parentWhatsapp}</a>
+          </td>
+          <td class="p-3.5">
+            <span class="px-2.5 py-1 rounded-full font-bold ${s.status === 'Aktif' ? 'bg-green-100 text-green-800' : 'bg-slate-200 text-slate-600'}">${s.status}</span>
+          </td>
+          ${canEdit ? `
+            <td class="no-print p-3.5 text-center space-x-1">
+              <button onclick="openStudentForm('${s.id}')" class="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg font-bold">Edit</button>
+              <button onclick="deleteStudent('${s.id}')" class="px-2.5 py-1 bg-rose-100 text-rose-800 rounded-lg font-bold">Hapus</button>
+            </td>
+          ` : ''}
+        </tr>
+      `).join('');
+    }
+
+    function openStudentForm(studentId = null) {
+      const s = studentId ? db.students.find(item => item.id === studentId) : null;
+      const nextNis = `BKM-2026-${String(db.students.length + 1).padStart(3, '0')}`;
+      openModal(`
+        <div class="flex justify-between items-center border-b pb-3 mb-4">
+          <h2 class="text-lg font-extrabold text-emerald-900">${s ? 'Edit Data Siswa' : 'Tambah Siswa Baru'}</h2>
+          <button onclick="closeModal()" class="text-slate-500 font-bold text-lg">✕</button>
+        </div>
+        <form onsubmit="saveStudentForm(event, '${studentId || ''}')" class="space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-bold mb-1">NIS Otomatis</label>
+              <input name="nis" readonly value="${s ? s.nis : nextNis}" class="w-full px-3 py-2 rounded-xl border bg-slate-100 font-mono font-bold" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-bold mb-1">Nama Lengkap Siswa *</label>
+              <input name="name" required value="${s ? s.name : ''}" class="w-full px-3 py-2 rounded-xl border" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-bold mb-1">Jenis Kelamin</label>
+              <select name="gender" class="w-full px-3 py-2 rounded-xl border">
+                <option value="Laki-laki" ${s?.gender === 'Laki-laki' ? 'selected' : ''}>Laki-laki</option>
+                <option value="Perempuan" ${s?.gender === 'Perempuan' ? 'selected' : ''}>Perempuan</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Tempat Lahir</label>
+              <input name="birthPlace" value="${s ? s.birthPlace : ''}" class="w-full px-3 py-2 rounded-xl border" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Tanggal Lahir</label>
+              <input type="date" name="birthDate" value="${s ? s.birthDate : ''}" class="w-full px-3 py-2 rounded-xl border" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold mb-1">Asal Sekolah</label>
+              <input name="schoolOrigin" value="${s ? s.schoolOrigin : ''}" class="w-full px-3 py-2 rounded-xl border" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Kelas Sekolah</label>
+              <input name="schoolGrade" value="${s ? s.schoolGrade : ''}" placeholder="Contoh: Kelas 4 SD" class="w-full px-3 py-2 rounded-xl border" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Alamat Lengkap</label>
+            <input name="address" value="${s ? s.address : ''}" class="w-full px-3 py-2 rounded-xl border" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-bold mb-1">Nama Ayah</label>
+              <input name="fatherName" value="${s ? s.fatherName : ''}" class="w-full px-3 py-2 rounded-xl border" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Nama Ibu</label>
+              <input name="motherName" value="${s ? s.motherName : ''}" class="w-full px-3 py-2 rounded-xl border" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">No. WhatsApp Orang Tua *</label>
+              <input name="parentWhatsapp" required value="${s ? s.parentWhatsapp : ''}" placeholder="081234567890" class="w-full px-3 py-2 rounded-xl border" />
+            </div>
+          </div>
+          <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-200">
+            <label class="block font-extrabold text-emerald-900 mb-1.5">Program Belajar (Boleh pilih lebih dari satu):</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${PROGRAMS.map(p => `
+                <label class="flex items-center gap-2 bg-white p-2 rounded-lg border cursor-pointer font-semibold">
+                  <input type="checkbox" name="programs" value="${p}" ${(!s && p === 'Bimbingan Belajar') || s?.programs.includes(p) ? 'checked' : ''} class="accent-emerald-700" />
+                  <span>${p}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block font-bold mb-1">Kelompok</label>
+              <select name="group" class="w-full px-3 py-2 rounded-xl border">
+                <option value="A" ${s?.group === 'A' ? 'selected' : ''}>Kelompok A</option>
+                <option value="B" ${s?.group === 'B' ? 'selected' : ''}>Kelompok B</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Waktu</label>
+              <select name="timeSlot" class="w-full px-3 py-2 rounded-xl border">
+                <option value="Sore" ${s?.timeSlot === 'Sore' ? 'selected' : ''}>Sore</option>
+                <option value="Malam" ${s?.timeSlot === 'Malam' ? 'selected' : ''}>Malam</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Tgl Bergabung</label>
+              <input type="date" name="joinDate" value="${s ? s.joinDate : new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl border" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Status</label>
+              <select name="status" class="w-full px-3 py-2 rounded-xl border">
+                <option value="Aktif" ${s?.status === 'Aktif' ? 'selected' : ''}>Aktif</option>
+                <option value="Tidak Aktif" ${s?.status === 'Tidak Aktif' ? 'selected' : ''}>Tidak Aktif</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-bold">Simpan Data Siswa</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveStudentForm(e, studentId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const selectedProgs = fd.getAll('programs');
+      if (selectedProgs.length === 0) {
+        showToast('Pilih minimal 1 program belajar!', true);
+        return;
+      }
+      const grp = fd.get('group');
+      const payload = {
+        nis: fd.get('nis'),
+        name: fd.get('name'),
+        gender: fd.get('gender'),
+        birthPlace: fd.get('birthPlace'),
+        birthDate: fd.get('birthDate'),
+        address: fd.get('address'),
+        schoolOrigin: fd.get('schoolOrigin'),
+        schoolGrade: fd.get('schoolGrade'),
+        fatherName: fd.get('fatherName'),
+        motherName: fd.get('motherName'),
+        parentWhatsapp: fd.get('parentWhatsapp'),
+        programs: selectedProgs,
+        group: grp,
+        days: grp === 'A' ? 'Senin, Selasa, Rabu' : 'Kamis, Jumat, Sabtu',
+        timeSlot: fd.get('timeSlot'),
+        joinDate: fd.get('joinDate'),
+        status: fd.get('status')
+      };
+
+      if (studentId) {
+        db.students = db.students.map(s => s.id === studentId ? { ...s, ...payload } : s);
+        showToast('Data siswa berhasil diperbarui!');
+      } else {
+        const newId = 's' + Date.now();
+        db.students.push({ id: newId, ...payload, tahfizExamPassed: false, tahfizApproved: false, tahfiz29ExamPassed: false, tahfiz29Approved: false, iqroCompleted: false });
+        const totalBill = selectedProgs.reduce((sum, p) => sum + (db.fee_rates[p] || 100000), 0);
+        db.payments.push({
+          id: 'pay' + Date.now(),
+          receiptNo: `INV-202612-${String(db.payments.length + 1).padStart(3, '0')}`,
+          studentId: newId, month: 'Desember', year: 2026,
+          billedAmount: totalBill, discount: 0, paidAmount: 0,
+          paymentDate: '', method: '-', receiver: '-', status: 'Belum bayar', notes: 'Tagihan awal'
+        });
+        showToast('Siswa baru & tagihan awal berhasil ditambahkan!');
+      }
+      saveDB();
+      closeModal();
+      renderStudents(document.getElementById('main-content'));
+    }
+
+    function deleteStudent(id) {
+      db.students = db.students.filter(s => s.id !== id);
+      saveDB();
+      showToast('Data siswa telah dihapus.');
+      renderStudents(document.getElementById('main-content'));
+    }
+
+    // -------------------------------------------------------------------------
+    // C. DATA GURU & USTAZ / USTAZAH
+    // -------------------------------------------------------------------------
+    function renderTeachers(el) {
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex justify-between items-center">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-800">Data Guru & Ustaz / Ustazah</h1>
+              <p class="text-sm text-slate-500">Daftar pengajar, bidang keahlian, dan jadwal mengajar</p>
+            </div>
+            <button onclick="openTeacherForm()" class="px-4 py-2 bg-emerald-700 text-white font-bold rounded-xl text-sm shadow">+ Tambah Pengajar</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${db.teachers.map(t => `
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+                <div class="flex justify-between items-start">
+                  <div>
+                    <h3 class="font-bold text-slate-800 text-base">${t.name}</h3>
+                    <p class="text-xs text-slate-500">📱 ${t.phone} • ${t.address}</p>
+                    <p class="text-xs text-emerald-700 font-semibold mt-1">Username: <span class="font-mono bg-emerald-50 px-1.5 py-0.5 rounded">${t.username}</span></p>
+                  </div>
+                  <button onclick="deleteTeacher('${t.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded-lg text-xs font-bold">Hapus</button>
+                </div>
+                <div class="pt-2 border-t text-xs">
+                  <p><strong>Bidang:</strong> ${t.fields.join(', ')}</p>
+                  <p><strong>Jadwal:</strong> Kelompok ${t.groups} • ${t.scheduleNote}</p>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function openTeacherForm() {
+      openModal(`
+        <div class="flex justify-between items-center border-b pb-3 mb-4">
+          <h2 class="text-lg font-extrabold text-emerald-900">Tambah Pengajar Baru</h2>
+          <button onclick="closeModal()" class="font-bold">✕</button>
+        </div>
+        <form onsubmit="saveTeacherForm(event)" class="space-y-3 text-xs">
+          <div><label class="block font-bold mb-1">Nama Lengkap & Gelar *</label><input name="name" required class="w-full px-3 py-2 rounded-xl border" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block font-bold mb-1">Nomor HP</label><input name="phone" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="block font-bold mb-1">Alamat</label><input name="address" class="w-full px-3 py-2 rounded-xl border" /></div>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Bidang Pembelajaran</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              ${PROGRAMS.map(p => `<label class="flex items-center gap-2 p-2 border rounded-lg"><input type="checkbox" name="fields" value="${p}" checked /><span>${p}</span></label>`).join('')}
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block font-bold mb-1">Kelompok Diampu</label><input name="groups" value="A & B" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="block font-bold mb-1">Username Login *</label><input name="username" required class="w-full px-3 py-2 rounded-xl border" /></div>
+          </div>
+          <div><label class="block font-bold mb-1">Catatan Jadwal Mengajar</label><input name="scheduleNote" value="Senin-Rabu (Sore)" class="w-full px-3 py-2 rounded-xl border" /></div>
+          <div class="flex justify-end gap-2 pt-3 border-t">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-bold">Simpan Pengajar</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveTeacherForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      db.teachers.push({
+        id: 't' + Date.now(),
+        name: fd.get('name'),
+        phone: fd.get('phone'),
+        address: fd.get('address'),
+        fields: fd.getAll('fields'),
+        groups: fd.get('groups'),
+        scheduleNote: fd.get('scheduleNote'),
+        username: fd.get('username')
+      });
+      saveDB();
+      closeModal();
+      showToast('Data pengajar berhasil ditambahkan!');
+      renderTeachers(document.getElementById('main-content'));
+    }
+
+    function deleteTeacher(id) {
+      db.teachers = db.teachers.filter(t => t.id !== id);
+      saveDB();
+      showToast('Data pengajar dihapus.');
+      renderTeachers(document.getElementById('main-content'));
+    }
+
+    // -------------------------------------------------------------------------
+    // D. PROGRAM & JADWAL PEMBELAJARAN (ANTI-BENTROK)
+    // -------------------------------------------------------------------------
+    function renderSchedules(el) {
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-800">Program & Jadwal Pembelajaran</h1>
+              <p class="text-sm text-slate-500">Kelompok A (Senin–Rabu) & Kelompok B (Kamis–Sabtu) • Sore & Malam</p>
+            </div>
+            <div class="no-print flex gap-2">
+              <button onclick="window.print()" class="px-4 py-2 bg-white border rounded-xl text-xs font-bold">🖨️ Cetak Jadwal</button>
+              <button onclick="openScheduleForm()" class="px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold shadow">+ Tambah Jadwal</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-emerald-900 text-white uppercase">
+                  <th class="p-3.5">Kelompok</th>
+                  <th class="p-3.5">Hari</th>
+                  <th class="p-3.5">Sesi & Jam</th>
+                  <th class="p-3.5">Program</th>
+                  <th class="p-3.5">Pengajar / Ustaz(ah)</th>
+                  <th class="p-3.5">Siswa Terdaftar</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${db.schedules.map(sch => {
+                  const teacher = db.teachers.find(t => t.id === sch.teacherId);
+                  const stus = db.students.filter(s => s.group === sch.group && s.timeSlot === sch.timeSlot && s.status === 'Aktif');
+                  return `
+                    <tr>
+                      <td class="p-3.5 font-extrabold text-emerald-800">Kelompok ${sch.group}</td>
+                      <td class="p-3.5">${sch.days}</td>
+                      <td class="p-3.5"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">${sch.timeSlot}</span> ${sch.startTime} - ${sch.endTime}</td>
+                      <td class="p-3.5 font-bold">${sch.program}</td>
+                      <td class="p-3.5">${teacher ? teacher.name : '-'}</td>
+                      <td class="p-3.5">${stus.length} Siswa (${stus.map(s => s.name.split(' ')[0]).join(', ') || '-'})</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openScheduleForm() {
+      openModal(`
+        <div class="flex justify-between items-center border-b pb-3 mb-4">
+          <h2 class="text-lg font-extrabold text-emerald-900">Tambah Jadwal (Deteksi Anti-Bentrok)</h2>
+          <button onclick="closeModal()" class="font-bold">✕</button>
+        </div>
+        <form onsubmit="saveScheduleForm(event)" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold mb-1">Kelompok</label>
+              <select name="group" class="w-full px-3 py-2 rounded-xl border">
+                <option value="A">Kelompok A (Senin-Rabu)</option>
+                <option value="B">Kelompok B (Kamis-Sabtu)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Waktu</label>
+              <select name="timeSlot" class="w-full px-3 py-2 rounded-xl border">
+                <option value="Sore">Sore</option>
+                <option value="Malam">Malam</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block font-bold mb-1">Jam Mulai</label><input type="time" name="startTime" value="16:00" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="block font-bold mb-1">Jam Selesai</label><input type="time" name="endTime" value="17:30" class="w-full px-3 py-2 rounded-xl border" /></div>
+          </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block font-bold mb-1">Jam Mulai</label><input type="time" name="startTime" value="08:00" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="block font-bold mb-1">Jam Selesai</label><input type="time" name="endTime" value="10:00" class="w-full px-3 py-2 rounded-xl border" /></div>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Program</label>
+            <select name="program" class="w-full px-3 py-2 rounded-xl border">
+              ${PROGRAMS.map(p => `<option value="${p}">${p}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Pengajar</label>
+            <select name="teacherId" class="w-full px-3 py-2 rounded-xl border">
+              ${db.teachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-bold">Simpan Jadwal</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveScheduleForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const grp = fd.get('group');
+      const slot = fd.get('timeSlot');
+      const tId = fd.get('teacherId');
+
+      const conflict = db.schedules.find(s => (s.group === grp && s.timeSlot === slot) || (s.group === grp && s.timeSlot === slot && s.teacherId === tId));
+      if (conflict) {
+        showToast(`Bentrok Jadwal! Kelompok ${grp} sesi ${slot} sudah terisi.`, true);
+        return;
+      }
+
+      db.schedules.push({
+        id: 'sch' + Date.now(),
+        group: grp,
+        days: grp === 'A' ? 'Senin, Selasa, Rabu' : 'Kamis, Jumat, Sabtu',
+        timeSlot: slot,
+        startTime: fd.get('startTime'),
+        endTime: fd.get('endTime'),
+        program: fd.get('program'),
+        teacherId: tId
+      });
+      saveDB();
+      closeModal();
+      showToast('Jadwal berhasil ditambahkan!');
+      renderSchedules(document.getElementById('main-content'));
+    }
+
+    // -------------------------------------------------------------------------
+    // E. PROGRAM BIMBINGAN BELAJAR
+    // -------------------------------------------------------------------------
+    function renderBimbel(el) {
+      const students = db.students.filter(s => s.programs.includes('Bimbingan Belajar'));
+      if (!students.some(s => s.id === selectedStudentContext) && students[0]) {
+        selectedStudentContext = students[0].id;
+      }
+      const records = db.academic_results.filter(r => r.studentId === selectedStudentContext);
+
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-800">Program Bimbingan Belajar</h1>
+            <p class="text-sm text-slate-500">Pencatatan nilai latihan, evaluasi akademik, kesulitan & rekomendasi guru</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form onsubmit="saveBimbelRecord(event)" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 text-xs">
+              <h2 class="font-bold text-sm text-emerald-900 border-b pb-2">Input Hasil Belajar Siswa</h2>
+              <div>
+                <label class="block font-bold mb-1">Siswa Bimbel</label>
+                <select name="studentId" onchange="selectedStudentContext=this.value; renderBimbel(document.getElementById('main-content'))" class="w-full px-3 py-2 rounded-xl border font-bold">
+                  ${students.map(s => `<option value="${s.id}" ${s.id === selectedStudentContext ? 'selected' : ''}>${s.name} (${s.schoolGrade})</option>`).join('')}
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-bold mb-1">Tanggal</label><input type="date" name="date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <div>
+                  <label class="block font-bold mb-1">Mata Pelajaran</label>
+                  <select name="subject" class="w-full px-3 py-2 rounded-xl border">
+                    ${db.subjects.map(sub => `<option value="${sub}">${sub}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div><label class="block font-bold mb-1">Materi *</label><input name="topic" required placeholder="Contoh: Pecahan Desimal" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-bold mb-1">Nilai Latihan</label><input type="number" name="exerciseScore" value="85" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <div><label class="block font-bold mb-1">Nilai Evaluasi</label><input type="number" name="evalScore" value="88" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+              </div>
+              <div><label class="block font-bold mb-1">Catatan Perkembangan</label><input name="notes" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <div><label class="block font-bold mb-1">Kesulitan Siswa</label><input name="difficulty" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <div><label class="block font-bold mb-1">Rekomendasi Guru</label><input name="recommendation" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <button type="submit" class="w-full py-2.5 bg-emerald-700 text-white font-bold rounded-xl shadow">Simpan Nilai Akademik</button>
+            </form>
+
+            <div class="lg:col-span-2 space-y-4">
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <h3 class="font-bold text-slate-800 text-sm mb-2">Grafik Perkembangan Nilai Siswa</h3>
+                <canvas id="chartBimbel" height="130"></canvas>
+              </div>
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y">
+                <div class="p-3.5 bg-slate-50 font-bold text-xs">Riwayat Evaluasi (${records.length} Catatan)</div>
+                ${records.map(r => `
+                  <div class="p-3.5 text-xs space-y-1">
+                    <div class="flex justify-between font-bold">
+                      <span class="text-blue-800">[${r.subject}] ${r.topic}</span>
+                      <span class="text-slate-400">${r.date}</span>
+                    </div>
+                    <p>Latihan: <strong>${r.exerciseScore}</strong> | Evaluasi: <strong class="text-emerald-700">${r.evalScore}</strong></p>
+                    <p class="text-slate-600">Catatan: ${r.notes || '-'} | Rekomendasi: ${r.recommendation || '-'}</p>
+                  </div>
+                `).join('') || '<p class="p-5 text-xs text-slate-500">Belum ada catatan nilai.</p>'}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const ctx = document.getElementById('chartBimbel');
+      if (ctx && records.length > 0) {
+        const rev = [...records].reverse();
+        chartInstances.push(new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: rev.map(r => r.date),
+            datasets: [
+              { label: 'Latihan', data: rev.map(r => r.exerciseScore), borderColor: '#2563eb' },
+              { label: 'Evaluasi', data: rev.map(r => r.evalScore), borderColor: '#059669' }
+            ]
+          },
+          options: { scales: { y: { min: 0, max: 100 } } }
+        }));
+      }
+    }
+
+    function saveBimbelRecord(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      db.academic_results.unshift({
+        id: 'ac' + Date.now(),
+        studentId: fd.get('studentId'),
+        date: fd.get('date'),
+        subject: fd.get('subject'),
+        topic: fd.get('topic'),
+        exerciseScore: Number(fd.get('exerciseScore')),
+        evalScore: Number(fd.get('evalScore')),
+        notes: fd.get('notes'),
+        difficulty: fd.get('difficulty'),
+        recommendation: fd.get('recommendation')
+      });
+      saveDB();
+      showToast('Nilai Bimbingan Belajar berhasil disimpan!');
+      renderBimbel(document.getElementById('main-content'));
+    }
+
+    // -------------------------------------------------------------------------
+    // F. PROGRAM TAHFIZ JUZ 30 (37 SURAH OTOMATIS & SERTIFIKAT KHATAM)
+    // -------------------------------------------------------------------------
+    function renderTahfiz(el) {
+      const students = db.students.filter(s => s.programs.includes('Tahfiz Juz 30'));
+      if (!students.some(s => s.id === selectedStudentContext) && students[0]) {
+        selectedStudentContext = students[0].id;
+      }
+      const stu = db.students.find(s => s.id === selectedStudentContext);
+
+      const statusMap = {};
+      JUZ_30_SURAHS.forEach(s => statusMap[s.no] = 'Belum menghafal');
+      db.tahfiz_submissions.filter(sub => sub.studentId === selectedStudentContext).forEach(sub => {
+        statusMap[sub.surahNo] = sub.status;
+      });
+
+      const tuntasCount = JUZ_30_SURAHS.filter(s => statusMap[s.no] === 'Tuntas').length;
+      const pct = Math.round((tuntasCount / 37) * 100);
+      const canCert = tuntasCount === 37 && stu?.tahfizExamPassed && stu?.tahfizApproved;
+
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-800">Program Tahfiz Juz 30 (37 Surah)</h1>
+              <p class="text-sm text-slate-500">Kartu kontrol hafalan otomatis dari An-Naba' sampai An-Nas</p>
+            </div>
+            <button onclick="window.print()" class="no-print px-4 py-2 bg-white border rounded-xl text-xs font-bold">🖨️ Cetak Kartu Kontrol</button>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Pilih Santri Tahfiz:</label>
+              <select onchange="selectedStudentContext=this.value; renderTahfiz(document.getElementById('main-content'))" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/40 font-bold text-sm">
+                ${students.map(s => `<option value="${s.id}" ${s.id === selectedStudentContext ? 'selected' : ''}>${s.name} (${s.nis})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1">
+                <span>Capaian Tuntas (${tuntasCount}/37 Surah)</span>
+                <span class="text-emerald-700">${pct}%</span>
+              </div>
+              <div class="w-full bg-slate-200 rounded-full h-3.5 overflow-hidden">
+                <div class="bg-gradient-to-r from-emerald-600 to-amber-500 h-full" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl space-y-2 text-xs">
+              <p class="font-extrabold text-amber-900">Syarat Sertifikat Khatam Juz 30:</p>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="toggleTahfizFlag('${stu?.id}', 'tahfizExamPassed')" class="px-2 py-1 rounded border font-bold ${stu?.tahfizExamPassed ? 'bg-emerald-700 text-white' : 'bg-white'}">
+                  ${stu?.tahfizExamPassed ? '✓ Ujian Akhir Lulus' : '○ Tandai Lulus Ujian'}
+                </button>
+                <button onclick="toggleTahfizFlag('${stu?.id}', 'tahfizApproved')" class="px-2 py-1 rounded border font-bold ${stu?.tahfizApproved ? 'bg-emerald-700 text-white' : 'bg-white'}">
+                  ${stu?.tahfizApproved ? '✓ Disetujui Pimpinan' : '○ Setujui Kelulusan'}
+                </button>
+              </div>
+              <button ${canCert ? '' : 'disabled'} onclick="issueJuz30Cert('${stu?.id}')" class="w-full py-1.5 rounded-lg font-bold ${canCert ? 'bg-amber-500 text-emerald-950 shadow' : 'bg-slate-200 text-slate-400'}">
+                ${canCert ? '🏆 Terbitkan Sertifikat Khatam Juz 30' : 'Wajib 37 Surah Tuntas + Ujian + ACC'}
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form onsubmit="saveTahfizSubmission(event)" class="no-print bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 text-xs">
+              <h2 class="font-bold text-sm text-emerald-900 border-b pb-2">Input Setoran Hafalan Baru</h2>
+              <input type="hidden" name="studentId" value="${selectedStudentContext}" />
+              <div><label class="block font-bold mb-1">Tanggal Setoran</label><input type="date" name="date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <div>
+                <label class="block font-bold mb-1">Surah Juz 30</label>
+                <select name="surahNo" class="w-full px-3 py-2 rounded-xl border font-bold">
+                  ${JUZ_30_SURAHS.map(s => `<option value="${s.no}">${s.no}. ${s.name} (${s.ayat} Ayat) — [${statusMap[s.no]}]</option>`).join('')}
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-bold mb-1">Ayat Awal</label><input type="number" name="startAyat" value="1" min="1" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <div><label class="block font-bold mb-1">Ayat Akhir</label><input type="number" name="endAyat" value="5" min="1" class="w-full px-3 py-2 rounded-xl border" /></div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div><label class="block font-bold mb-1">Kelancaran</label><input type="number" name="fluency" value="90" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <div><label class="block font-bold mb-1">Tajwid</label><input type="number" name="tajwid" value="88" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <div><label class="block font-bold mb-1">Makhraj</label><input type="number" name="makhraj" value="90" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+              </div>
+              <div>
+                <label class="block font-bold mb-1">Status Hafalan</label>
+                <select name="status" class="w-full px-3 py-2 rounded-xl border font-bold text-emerald-900">
+                  <option value="Sedang menghafal">Sedang menghafal</option>
+                  <option value="Setoran baru">Setoran baru</option>
+                  <option value="Perlu murajaah">Perlu murajaah</option>
+                  <option value="Hafal dan lancar">Hafal dan lancar</option>
+                  <option value="Tuntas">Tuntas</option>
+                </select>
+              </div>
+              <div><label class="block font-bold mb-1">Catatan Ustaz/ah</label><input name="notes" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <button type="submit" class="w-full py-2.5 bg-emerald-700 text-white font-bold rounded-xl shadow">Simpan Setoran Tahfiz</button>
+            </form>
+
+            <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-800 text-sm mb-3">Kartu Kontrol 37 Surah Juz 30 — ${stu?.name}</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-[450px] overflow-y-auto">
+                ${JUZ_30_SURAHS.map(s => {
+                  const st = statusMap[s.no];
+                  const cls = st === 'Tuntas' ? 'bg-emerald-50 border-emerald-400 text-emerald-950' : st !== 'Belum menghafal' ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-slate-50 border-slate-200 text-slate-500';
+                  return `
+                    <div class="p-2.5 rounded-xl border text-xs ${cls}">
+                      <p class="font-bold">${s.no}. ${s.name} ${st === 'Tuntas' ? '✅' : ''}</p>
+                      <p class="text-[10px] mt-0.5">${s.ayat} Ayat • ${st}</p>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveTahfizSubmission(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const surahNo = Number(fd.get('surahNo'));
+      const sObj = ALL_TAHFIZ_SURAHS.find(s => s.no === surahNo);
+      const startA = Number(fd.get('startAyat'));
+      const endA = Number(fd.get('endAyat'));
+      db.tahfiz_submissions.unshift({
+        id: 'th' + Date.now(),
+        studentId: fd.get('studentId'),
+        date: fd.get('date'),
+        surahNo,
+        surahName: sObj.name,
+        startAyat: startA,
+        endAyat: endA,
+        totalAyat: Math.max(1, endA - startA + 1),
+        fluency: Number(fd.get('fluency')),
+        tajwid: Number(fd.get('tajwid')),
+        makhraj: Number(fd.get('makhraj')),
+        status: fd.get('status'),
+        notes: fd.get('notes')
+      });
+      saveDB();
+      showToast(`Setoran QS. ${sObj.name} tersimpan!`);
+      if (currentTab === 'tahfiz29') renderTahfiz29(document.getElementById('main-content'));
+      else renderTahfiz(document.getElementById('main-content'));
+    }
+
+    function toggleTahfizFlag(studentId, field) {
+      db.students = db.students.map(s => s.id === studentId ? { ...s, [field]: !s[field] } : s);
+      saveDB();
+      if (currentTab === 'tahfiz29') renderTahfiz29(document.getElementById('main-content'));
+      else renderTahfiz(document.getElementById('main-content'));
+    }
+
+    function issueJuz30Cert(studentId) {
+      const exists = db.certificates.some(c => c.studentId === studentId && c.type === 'Sertifikat Khatam Tahfiz Juz 30');
+      if (!exists) {
+        db.certificates.unshift({
+          id: 'cert' + Date.now(),
+          certNo: `SERT/BKM/XII/2026/${String(db.certificates.length + 1).padStart(3, '0')}`,
+          studentId,
+          type: 'Sertifikat Khatam Tahfiz Juz 30',
+          issueDate: new Date().toISOString().split('T')[0],
+          predicate: 'Mumtaz (Sangat Memuaskan)'
+        });
+        saveDB();
+      }
+      navigate('certificates');
+    }
+
+    function issueJuz29Cert(studentId) {
+      const exists = db.certificates.some(c => c.studentId === studentId && c.type === 'Sertifikat Khatam Tahfiz Juz 29');
+      if (!exists) {
+        db.certificates.unshift({
+          id: 'cert' + Date.now(),
+          certNo: `SERT/BKM/XII/2026/${String(db.certificates.length + 1).padStart(3, '0')}`,
+          studentId,
+          type: 'Sertifikat Khatam Tahfiz Juz 29',
+          issueDate: new Date().toISOString().split('T')[0],
+          predicate: 'Mumtaz (Sangat Memuaskan)'
+        });
+        saveDB();
+      }
+      navigate('certificates');
+    }
+
+    // -------------------------------------------------------------------------
+    // F2. PROGRAM TAHFIZ JUZ 29 (11 SURAH OTOMATIS & SERTIFIKAT KHATAM JUZ 29)
+    // -------------------------------------------------------------------------
+    function renderTahfiz29(el) {
+      const students = db.students.filter(s => s.programs.includes('Tahfiz Juz 29'));
+      if (!students.some(s => s.id === selectedStudentContext) && students[0]) {
+        selectedStudentContext = students[0].id;
+      }
+      const stu = db.students.find(s => s.id === selectedStudentContext);
+
+      const statusMap = {};
+      JUZ_29_SURAHS.forEach(s => statusMap[s.no] = 'Belum menghafal');
+      db.tahfiz_submissions.filter(sub => sub.studentId === selectedStudentContext && sub.surahNo >= 67 && sub.surahNo <= 77).forEach(sub => {
+        statusMap[sub.surahNo] = sub.status;
+      });
+
+      const tuntasCount = JUZ_29_SURAHS.filter(s => statusMap[s.no] === 'Tuntas').length;
+      const pct = Math.round((tuntasCount / 11) * 100);
+      const canCert = tuntasCount === 11 && stu?.tahfiz29ExamPassed && stu?.tahfiz29Approved;
+
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-800">Program Tahfiz Juz 29 (11 Surah)</h1>
+              <p class="text-sm text-slate-500">Kartu kontrol hafalan otomatis dari Al-Mulk sampai Al-Mursalat</p>
+            </div>
+            <button onclick="window.print()" class="no-print px-4 py-2 bg-white border rounded-xl text-xs font-bold">🖨️ Cetak Kartu Kontrol Juz 29</button>
+          </div>
+
+          ${students.length === 0 ? `
+            <div class="bg-amber-50 border border-amber-200 p-5 rounded-2xl text-xs text-amber-900">
+              Belum ada siswa yang terdaftar pada program <strong>Tahfiz Juz 29</strong>. Silakan tambahkan atau edit program siswa pada menu <strong>Data Siswa</strong>.
+            </div>
+          ` : `
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Pilih Santri Tahfiz Juz 29:</label>
+                <select onchange="selectedStudentContext=this.value; renderTahfiz29(document.getElementById('main-content'))" class="w-full px-3 py-2.5 rounded-xl border border-teal-300 bg-teal-50/40 font-bold text-sm">
+                  ${students.map(s => `<option value="${s.id}" ${s.id === selectedStudentContext ? 'selected' : ''}>${s.name} (${s.nis})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <span>Capaian Tuntas Juz 29 (${tuntasCount}/11 Surah)</span>
+                  <span class="text-teal-700">${pct}%</span>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-3.5 overflow-hidden">
+                  <div class="bg-gradient-to-r from-teal-600 to-amber-500 h-full" style="width:${pct}%"></div>
+                </div>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl space-y-2 text-xs">
+                <p class="font-extrabold text-amber-900">Syarat Sertifikat Khatam Juz 29:</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="toggleTahfizFlag('${stu?.id}', 'tahfiz29ExamPassed')" class="px-2 py-1 rounded border font-bold ${stu?.tahfiz29ExamPassed ? 'bg-teal-700 text-white' : 'bg-white'}">
+                    ${stu?.tahfiz29ExamPassed ? '✓ Ujian Akhir Lulus' : '○ Tandai Lulus Ujian'}
+                  </button>
+                  <button onclick="toggleTahfizFlag('${stu?.id}', 'tahfiz29Approved')" class="px-2 py-1 rounded border font-bold ${stu?.tahfiz29Approved ? 'bg-teal-700 text-white' : 'bg-white'}">
+                    ${stu?.tahfiz29Approved ? '✓ Disetujui Pimpinan' : '○ Setujui Kelulusan'}
+                  </button>
+                </div>
+                <button ${canCert ? '' : 'disabled'} onclick="issueJuz29Cert('${stu?.id}')" class="w-full py-1.5 rounded-lg font-bold ${canCert ? 'bg-amber-500 text-emerald-950 shadow' : 'bg-slate-200 text-slate-400'}">
+                  ${canCert ? '🏆 Terbitkan Sertifikat Khatam Juz 29' : 'Wajib 11 Surah Tuntas + Ujian + ACC'}
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <form onsubmit="saveTahfizSubmission(event)" class="no-print bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 text-xs">
+                <h2 class="font-bold text-sm text-teal-900 border-b pb-2">Input Setoran Hafalan Juz 29</h2>
+                <input type="hidden" name="studentId" value="${selectedStudentContext}" />
+                <div><label class="block font-bold mb-1">Tanggal Setoran</label><input type="date" name="date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <div>
+                  <label class="block font-bold mb-1">Surah Juz 29 (11 Surah)</label>
+                  <select name="surahNo" class="w-full px-3 py-2 rounded-xl border font-bold">
+                    ${JUZ_29_SURAHS.map(s => `<option value="${s.no}">${s.no}. ${s.name} (${s.ayat} Ayat) — [${statusMap[s.no]}]</option>`).join('')}
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block font-bold mb-1">Ayat Awal</label><input type="number" name="startAyat" value="1" min="1" class="w-full px-3 py-2 rounded-xl border" /></div>
+                  <div><label class="block font-bold mb-1">Ayat Akhir</label><input type="number" name="endAyat" value="10" min="1" class="w-full px-3 py-2 rounded-xl border" /></div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div><label class="block font-bold mb-1">Kelancaran</label><input type="number" name="fluency" value="90" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+                  <div><label class="block font-bold mb-1">Tajwid</label><input type="number" name="tajwid" value="88" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+                  <div><label class="block font-bold mb-1">Makhraj</label><input type="number" name="makhraj" value="90" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+                </div>
+                <div>
+                  <label class="block font-bold mb-1">Status Hafalan</label>
+                  <select name="status" class="w-full px-3 py-2 rounded-xl border font-bold text-teal-900">
+                    <option value="Sedang menghafal">Sedang menghafal</option>
+                    <option value="Setoran baru">Setoran baru</option>
+                    <option value="Perlu murajaah">Perlu murajaah</option>
+                    <option value="Hafal dan lancar">Hafal dan lancar</option>
+                    <option value="Tuntas">Tuntas</option>
+                  </select>
+                </div>
+                <div><label class="block font-bold mb-1">Catatan Ustaz/ah</label><input name="notes" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <button type="submit" class="w-full py-2.5 bg-teal-700 text-white font-bold rounded-xl shadow">Simpan Setoran Juz 29</button>
+              </form>
+
+              <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <h3 class="font-bold text-slate-800 text-sm mb-3">Kartu Kontrol 11 Surah Juz 29 — ${stu?.name}</h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  ${JUZ_29_SURAHS.map(s => {
+                    const st = statusMap[s.no];
+                    const cls = st === 'Tuntas' ? 'bg-teal-50 border-teal-400 text-teal-950' : st !== 'Belum menghafal' ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-slate-50 border-slate-200 text-slate-500';
+                    return `
+                      <div class="p-3 rounded-xl border text-xs ${cls}">
+                        <p class="font-bold">${s.no}. ${s.name} ${st === 'Tuntas' ? '✅' : ''}</p>
+                        <p class="text-[11px] mt-0.5">${s.ayat} Ayat • ${st}</p>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // G. PROGRAM KELAS IQRO' 1–6 (KENAIKAN JILID OTOMATIS)
+    // -------------------------------------------------------------------------
+    function renderIqro(el) {
+      const students = db.students.filter(s => s.programs.includes("Kelas Iqro' 1–6"));
+      if (!students.some(s => s.id === selectedStudentContext) && students[0]) {
+        selectedStudentContext = students[0].id;
+      }
+      const records = db.iqro_progress.filter(r => r.studentId === selectedStudentContext);
+      const latest = records[0];
+
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-800">Program Kelas Iqro' Jilid 1–6</h1>
+            <p class="text-sm text-slate-500">Kenaikan jilid otomatis setelah tuntas & rekomendasi ke Program Tahsin</p>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form onsubmit="saveIqroRecord(event)" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 text-xs">
+              <h2 class="font-bold text-sm text-emerald-900 border-b pb-2">Catat Perkembangan Iqro'</h2>
+              <div>
+                <label class="block font-bold mb-1">Siswa Iqro'</label>
+                <select name="studentId" onchange="selectedStudentContext=this.value; renderIqro(document.getElementById('main-content'))" class="w-full px-3 py-2 rounded-xl border font-bold">
+                  ${students.map(s => `<option value="${s.id}" ${s.id === selectedStudentContext ? 'selected' : ''}>${s.name}</option>`).join('')}
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-bold mb-1">Tanggal</label><input type="date" name="date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <div>
+                  <label class="block font-bold mb-1">Jilid Iqro'</label>
+                  <select name="jilid" class="w-full px-3 py-2 rounded-xl border font-bold">
+                    ${[1,2,3,4,5,6].map(j => `<option value="${j}" ${latest?.jilid === j ? 'selected' : ''}>Iqro' Jilid ${j}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-bold mb-1">Halaman</label><input type="number" name="page" value="${latest ? latest.page + 1 : 1}" min="1" max="35" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <div><label class="block font-bold mb-1">Nilai Bacaan</label><input type="number" name="score" value="88" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+              </div>
+              <div><label class="block font-bold mb-1">Materi Bacaan</label><input name="material" placeholder="Contoh: Huruf sambung & Mad" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <div>
+                <label class="block font-bold mb-1">Status Pembelajaran</label>
+                <select name="status" class="w-full px-3 py-2 rounded-xl border font-bold text-emerald-900">
+                  <option value="Sedang belajar">Sedang belajar</option>
+                  <option value="Perlu pengulangan">Perlu pengulangan</option>
+                  <option value="Lancar">Lancar</option>
+                  <option value="Tuntas">Tuntas (ACC Naik Jilid Otomatis)</option>
+                </select>
+              </div>
+              <div><label class="block font-bold mb-1">Catatan Ustaz/ah</label><input name="notes" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <button type="submit" class="w-full py-2.5 bg-emerald-700 text-white font-bold rounded-xl shadow">Simpan Perkembangan Iqro'</button>
+            </form>
+
+            <div class="lg:col-span-2 space-y-4">
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <div class="flex justify-between items-center">
+                  <h3 class="font-bold text-sm">Peta Capaian Iqro' Jilid 1–6</h3>
+                  ${latest?.jilid === 6 && latest?.status === 'Tuntas' ? `<button onclick="promoteToTahsin('${selectedStudentContext}')" class="px-3 py-1.5 bg-purple-700 text-white rounded-xl text-xs font-bold">+ Daftarkan ke Program Tahsin</button>` : ''}
+                </div>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  ${[1,2,3,4,5,6].map(j => {
+                    const cur = latest?.jilid || 1;
+                    const done = j < cur || (j === cur && latest?.status === 'Tuntas');
+                    const active = j === cur && !done;
+                    return `
+                      <div class="p-3 rounded-xl border text-center ${done ? 'bg-emerald-50 border-emerald-400 text-emerald-900' : active ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-slate-50 text-slate-400'}">
+                        <p class="font-extrabold text-xs">IQRO' ${j}</p>
+                        <p class="text-[11px] mt-1">${done ? '✓ Tuntas' : active ? `Hal. ${latest?.page || 1}` : 'Belum'}</p>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y">
+                <div class="p-3.5 bg-slate-50 font-bold text-xs">Riwayat Perkembangan Iqro'</div>
+                ${records.map(r => `
+                  <div class="p-3.5 text-xs flex justify-between items-center">
+                    <div>
+                      <p class="font-bold text-amber-900">Iqro' Jilid ${r.jilid} • Halaman ${r.page} (${r.date})</p>
+                      <p class="text-slate-600">Materi: ${r.material || '-'} • Nilai: <strong>${r.score}</strong> • Catatan: ${r.notes || '-'}</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full font-bold ${r.status === 'Tuntas' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${r.status}</span>
+                  </div>
+                `).join('') || '<p class="p-5 text-xs text-slate-500">Belum ada catatan Iqro.</p>'}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveIqroRecord(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const jilid = Number(fd.get('jilid'));
+      const status = fd.get('status');
+      const stuId = fd.get('studentId');
+      let notes = fd.get('notes') || '';
+
+      if (status === 'Tuntas') {
+        if (jilid < 6) {
+          notes += ` [Lulus Iqro' ${jilid} — Naik Otomatis ke Jilid ${jilid + 1}]`;
+          showToast(`Alhamdulillah! Naik otomatis ke Iqro' Jilid ${jilid + 1}!`);
+        } else {
+          db.students = db.students.map(s => s.id === stuId ? { ...s, iqroCompleted: true } : s);
+          notes += ` [Khatam Iqro' 6 — Siap lanjut Program Tahsin]`;
+          showToast("MasyaAllah! Khatam Iqro' 6!");
+        }
+      } else {
+        showToast("Perkembangan Iqro' tersimpan.");
+      }
+
+      db.iqro_progress.unshift({
+        id: 'iq' + Date.now(),
+        studentId: stuId,
+        date: fd.get('date'),
+        jilid,
+        page: Number(fd.get('page')),
+        masteredPages: Number(fd.get('page')),
+        material: fd.get('material'),
+        score: Number(fd.get('score')),
+        fluency: 'Lancar',
+        status,
+        notes
+      });
+      saveDB();
+      renderIqro(document.getElementById('main-content'));
+    }
+
+    function promoteToTahsin(stuId) {
+      db.students = db.students.map(s => {
+        if (s.id !== stuId) return s;
+        const progs = s.programs.includes("Kelas Tahsin Al-Qur'an") ? s.programs : [...s.programs, "Kelas Tahsin Al-Qur'an"];
+        return { ...s, programs: progs, iqroCompleted: true };
+      });
+      saveDB();
+      showToast("Siswa berhasil diarahkan ke Program Tahsin Al-Qur'an!");
+      navigate('tahsin');
+    }
+
+    // -------------------------------------------------------------------------
+    // H. PROGRAM TAHSIN AL-QUR'AN (11 ASPEK WAJIB)
+    // -------------------------------------------------------------------------
+    function renderTahsin(el) {
+      const students = db.students.filter(s => s.programs.includes("Kelas Tahsin Al-Qur'an") || s.iqroCompleted);
+      if (!students.some(s => s.id === selectedStudentContext) && students[0]) {
+        selectedStudentContext = students[0].id;
+      }
+      const assessments = db.tahsin_assessments.filter(a => a.studentId === selectedStudentContext);
+
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-800">Program Tahsin Al-Qur'an (11 Aspek)</h1>
+            <p class="text-sm text-slate-500">Evaluasi makhraj, sifat huruf, hukum tajwid, mad, waqaf & kelancaran bacaan</p>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form onsubmit="saveTahsinRecord(event)" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 text-xs">
+              <h2 class="font-bold text-sm text-emerald-900 border-b pb-2">Input Evaluasi Tahsin</h2>
+              <div>
+                <label class="block font-bold mb-1">Siswa Tahsin</label>
+                <select name="studentId" onchange="selectedStudentContext=this.value; renderTahsin(document.getElementById('main-content'))" class="w-full px-3 py-2 rounded-xl border font-bold">
+                  ${students.map(s => `<option value="${s.id}" ${s.id === selectedStudentContext ? 'selected' : ''}>${s.name}</option>`).join('')}
+                </select>
+              </div>
+              <div><label class="block font-bold mb-1">Tanggal</label><input type="date" name="date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <div>
+                <label class="block font-bold mb-1">Aspek Penilaian (11 Standar)</label>
+                <select name="aspect" class="w-full px-3 py-2 rounded-xl border font-semibold">
+                  ${TAHSIN_ASPECTS.map((a, i) => `<option value="${a}">${i + 1}. ${a}</option>`).join('')}
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-bold mb-1">Nilai (0-100)</label><input type="number" name="score" value="88" min="0" max="100" class="w-full px-3 py-2 rounded-xl border" /></div>
+                <div>
+                  <label class="block font-bold mb-1">Status</label>
+                  <select name="status" class="w-full px-3 py-2 rounded-xl border font-bold">
+                    <option value="Sedang dipelajari">Sedang dipelajari</option>
+                    <option value="Perlu perbaikan">Perlu perbaikan</option>
+                    <option value="Berkembang">Berkembang</option>
+                    <option value="Baik">Baik</option>
+                    <option value="Sangat baik">Sangat baik</option>
+                  </select>
+                </div>
+              </div>
+              <div><label class="block font-bold mb-1">Catatan Pengajar</label><input name="notes" class="w-full px-3 py-2 rounded-xl border" /></div>
+              <button type="submit" class="w-full py-2.5 bg-emerald-700 text-white font-bold rounded-xl shadow">Simpan Evaluasi Tahsin</button>
+            </form>
+
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+              <div class="p-3.5 bg-purple-900 text-white font-bold text-xs">Matriks Penguasaan 11 Aspek Tahsin</div>
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-100 uppercase">
+                    <th class="p-3">No</th>
+                    <th class="p-3">Aspek Penilaian</th>
+                    <th class="p-3">Nilai</th>
+                    <th class="p-3">Status</th>
+                    <th class="p-3">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y">
+                  ${TAHSIN_ASPECTS.map((asp, idx) => {
+                    const found = assessments.find(a => a.aspect === asp);
+                    return `
+                      <tr>
+                        <td class="p-3 font-bold">${idx + 1}</td>
+                        <td class="p-3 font-semibold">${asp}</td>
+                        <td class="p-3 font-extrabold text-emerald-700">${found ? found.score : '-'}</td>
+                        <td class="p-3"><span class="px-2 py-0.5 rounded-full font-bold ${found ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'}">${found ? found.status : 'Belum dipelajari'}</span></td>
+                        <td class="p-3 text-slate-600">${found ? found.notes : '-'}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveTahsinRecord(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      db.tahsin_assessments.unshift({
+        id: 'ts' + Date.now(),
+        studentId: fd.get('studentId'),
+        date: fd.get('date'),
+        aspect: fd.get('aspect'),
+        score: Number(fd.get('score')),
+        status: fd.get('status'),
+        notes: fd.get('notes')
+      });
+      saveDB();
+      showToast('Evaluasi Tahsin berhasil disimpan!');
+      renderTahsin(document.getElementById('main-content'));
+    }
+
+    // -------------------------------------------------------------------------
+    // I. ABSENSI SISWA
+    // -------------------------------------------------------------------------
+    let attDate = new Date().toISOString().split('T')[0];
+    let attGroup = 'A';
+    let attSlot = 'Sore';
+
+    function renderAttendance(el) {
+      const targetStudents = db.students.filter(s => s.status === 'Aktif' && s.group === attGroup && s.timeSlot === attSlot);
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex justify-between items-center">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-800">Absensi & Kehadiran Siswa</h1>
+              <p class="text-sm text-slate-500">Presensi berdasarkan kelompok belajar (A/B) dan waktu (Sore/Malam)</p>
+            </div>
+            <button onclick="saveAllAttendance()" class="px-4 py-2.5 bg-emerald-700 text-white font-bold rounded-xl text-xs shadow">Simpan Absensi Sesi Ini</button>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div>
+              <label class="block font-bold mb-1">Tanggal</label>
+              <input type="date" value="${attDate}" onchange="attDate=this.value; renderAttendance(document.getElementById('main-content'))" class="w-full px-3 py-2 rounded-xl border font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Kelompok</label>
+              <select onchange="attGroup=this.value; renderAttendance(document.getElementById('main-content'))" class="w-full px-3 py-2 rounded-xl border font-bold">
+                <option value="A" ${attGroup === 'A' ? 'selected' : ''}>Kelompok A (Senin-Rabu)</option>
+                <option value="B" ${attGroup === 'B' ? 'selected' : ''}>Kelompok B (Kamis-Sabtu)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Waktu Belajar</label>
+              <select onchange="attSlot=this.value; renderAttendance(document.getElementById('main-content'))" class="w-full px-3 py-2 rounded-xl border font-bold">
+                <option value="Sore" ${attSlot === 'Sore' ? 'selected' : ''}>Sesi Sore</option>
+                <option value="Malam" ${attSlot === 'Malam' ? 'selected' : ''}>Sesi Malam</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y">
+            <div class="p-3.5 bg-emerald-900 text-white font-bold text-xs">Daftar Siswa Kelompok ${attGroup} (${attSlot}) — ${attDate}</div>
+            ${targetStudents.map(s => {
+              const rec = db.attendance.find(a => a.date === attDate && a.studentId === s.id);
+              const st = rec ? rec.status : 'Hadir';
+              return `
+                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p class="font-bold text-sm text-slate-800">${s.name}</p>
+                    <p class="text-slate-500">${s.nis} • ${s.programs.join(', ')}</p>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${['Hadir', 'Izin', 'Sakit', 'Tanpa keterangan'].map(opt => `
+                      <button onclick="setAttendanceStatus('${s.id}', '${opt}')" class="px-3 py-1.5 rounded-xl font-bold border ${
+                        st === opt ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-600'
+                      }">${opt}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('') || '<p class="p-6 text-center text-xs text-slate-500">Tidak ada siswa pada sesi ini.</p>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function setAttendanceStatus(studentId, status) {
+      const idx = db.attendance.findIndex(a => a.date === attDate && a.studentId === studentId);
+      if (idx >= 0) db.attendance[idx].status = status;
+      else db.attendance.push({ id: 'att' + Date.now() + studentId, date: attDate, studentId, group: attGroup, timeSlot: attSlot, status });
+      saveDB();
+      renderAttendance(document.getElementById('main-content'));
+    }
+
+    function saveAllAttendance() {
+      const targetStudents = db.students.filter(s => s.status === 'Aktif' && s.group === attGroup && s.timeSlot === attSlot);
+      targetStudents.forEach(s => {
+        if (!db.attendance.some(a => a.date === attDate && a.studentId === s.id)) {
+          db.attendance.push({ id: 'att' + Date.now() + s.id, date: attDate, studentId: s.id, group: attGroup, timeSlot: attSlot, status: 'Hadir' });
+        }
+      });
+      saveDB();
+      showToast(`Absensi Kelompok ${attGroup} (${attSlot}) berhasil disimpan!`);
+      renderAttendance(document.getElementById('main-content'));
+    }
+
+    // -------------------------------------------------------------------------
+    // J. ADMINISTRASI PEMBAYARAN SPP / IURAN & PENGINGAT WHATSAPP
+    // -------------------------------------------------------------------------
+    function renderPayments(el) {
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-800">Administrasi Pembayaran SPP / Iuran</h1>
+              <p class="text-sm text-slate-500">Pencatatan iuran bulanan, cetak kuitansi & pengingat WhatsApp orang tua</p>
+            </div>
+            <div class="no-print flex gap-2">
+              <button onclick="exportPaymentsCSV()" class="px-3.5 py-2 bg-white border rounded-xl text-xs font-bold">📊 Ekspor Excel/CSV</button>
+              <button onclick="openPaymentModal()" class="px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold shadow">+ Input Pembayaran</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-emerald-900 text-white uppercase">
+                  <th class="p-3.5">No. Transaksi & Siswa</th>
+                  <th class="p-3.5">Periode</th>
+                  <th class="p-3.5">Tagihan</th>
+                  <th class="p-3.5">Dibayar</th>
+                  <th class="p-3.5">Tunggakan</th>
+                  <th class="p-3.5">Status</th>
+                  <th class="no-print p-3.5 text-center">Aksi & WA</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${db.payments.map(p => {
+                  const stu = db.students.find(s => s.id === p.studentId);
+                  const net = Math.max(0, p.billedAmount - p.discount);
+                  const rem = Math.max(0, net - p.paidAmount);
+                  return `
+                    <tr>
+                      <td class="p-3.5">
+                        <span class="font-mono font-bold text-emerald-700">${p.receiptNo}</span>
+                        <p class="font-bold text-sm text-slate-800">${stu?.name || '-'}</p>
+                      </td>
+                      <td class="p-3.5 font-semibold">${p.month} ${p.year}</td>
+                      <td class="p-3.5 font-bold">${formatRupiah(net)}</td>
+                      <td class="p-3.5 font-bold text-emerald-700">${formatRupiah(p.paidAmount)}</td>
+                      <td class="p-3.5 font-bold text-rose-600">${formatRupiah(rem)}</td>
+                      <td class="p-3.5">
+                        <span class="px-2.5 py-1 rounded-full font-bold ${p.status === 'Sudah bayar' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${p.status}</span>
+                      </td>
+                      <td class="no-print p-3.5 text-center space-x-1">
+                        ${rem > 0 ? `<button onclick="openPaymentModal('${p.id}')" class="px-2.5 py-1 bg-emerald-700 text-white rounded-lg font-bold">Bayar</button>` : ''}
+                        ${rem > 0 ? `<button onclick="sendPaymentReminderWA('${p.id}')" class="px-2.5 py-1 bg-green-600 text-white rounded-lg font-bold">📲 Pengingat WA</button>` : ''}
+                        ${p.paidAmount > 0 ? `<button onclick="printReceiptModal('${p.id}')" class="px-2.5 py-1 bg-slate-100 text-slate-800 rounded-lg font-bold">🖨️ Kuitansi</button>` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openPaymentModal(payId = null) {
+      const p = payId ? db.payments.find(item => item.id === payId) : null;
+      const defaultStu = p ? db.students.find(s => s.id === p.studentId) : db.students[0];
+      const autoBill = p ? p.billedAmount : (defaultStu ? defaultStu.programs.reduce((sum, pr) => sum + (db.fee_rates[pr] || 100000), 0) : 150000);
+
+      openModal(`
+        <div class="flex justify-between items-center border-b pb-3 mb-4">
+          <h2 class="text-lg font-extrabold text-emerald-900">Pencatatan Pembayaran SPP</h2>
+          <button onclick="closeModal()" class="font-bold">✕</button>
+        </div>
+        <form onsubmit="savePaymentForm(event, '${payId || ''}')" class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold mb-1">Siswa</label>
+            <select name="studentId" ${p ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border font-bold">
+              ${db.students.map(s => `<option value="${s.id}" ${s.id === defaultStu?.id ? 'selected' : ''}>${s.name} (${s.nis})</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold mb-1">Bulan</label>
+              <select name="month" class="w-full px-3 py-2 rounded-xl border">
+                ${BULAN_LIST.map(b => `<option value="${b}" ${(p?.month || 'Desember') === b ? 'selected' : ''}>${b}</option>`).join('')}
+              </select>
+            </div>
+            <div><label class="block font-bold mb-1">Tahun</label><input type="number" name="year" value="${p?.year || 2026}" class="w-full px-3 py-2 rounded-xl border" /></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block font-bold mb-1">Tagihan (Rp)</label><input type="number" name="billedAmount" value="${autoBill}" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="block font-bold mb-1">Potongan (Rp)</label><input type="number" name="discount" value="${p?.discount || 0}" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div><label class="block font-bold mb-1">Dibayar (Rp)</label><input type="number" name="paidAmount" value="${autoBill - (p?.discount || 0)}" class="w-full px-3 py-2 rounded-xl border font-bold text-emerald-800" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block font-bold mb-1">Tanggal Bayar</label><input type="date" name="paymentDate" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl border" /></div>
+            <div>
+              <label class="block font-bold mb-1">Metode</label>
+              <select name="method" class="w-full px-3 py-2 rounded-xl border">
+                <option value="Tunai">Tunai</option>
+                <option value="Transfer">Transfer Bank</option>
+              </select>
+            </div>
+          </div>
+          <div><label class="block font-bold mb-1">Keterangan</label><input name="notes" value="${p?.notes || ''}" class="w-full px-3 py-2 rounded-xl border" /></div>
+          <div class="flex justify-end gap-2 pt-3 border-t">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-bold">Simpan Pembayaran</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function savePaymentForm(e, payId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const billed = Number(fd.get('billedAmount'));
+      const disc = Number(fd.get('discount'));
+      const paid = Number(fd.get('paidAmount'));
+      const net = Math.max(0, billed - disc);
+      const status = paid >= net && net > 0 ? 'Sudah bayar' : paid > 0 ? 'Dibayar sebagian' : 'Belum bayar';
+
+      if (payId) {
+        db.payments = db.payments.map(p => p.id === payId ? {
+          ...p, billedAmount: billed, discount: disc, paidAmount: paid,
+          paymentDate: fd.get('paymentDate'), method: fd.get('method'),
+          receiver: 'Petugas Administrasi', status, notes: fd.get('notes')
+        } : p);
+      } else {
+        const stuId = fd.get('studentId');
+        const month = fd.get('month');
+        const year = Number(fd.get('year'));
+        if (db.payments.some(p => p.studentId === stuId && p.month === month && p.year === year && p.status === 'Sudah bayar')) {
+          showToast('Pembayaran ganda dicegah! Siswa sudah melunasi periode ini.', true);
+          return;
+        }
+        db.payments.unshift({
+          id: 'pay' + Date.now(),
+          receiptNo: `INV-${year}12-${String(db.payments.length + 1).padStart(3, '0')}`,
+          studentId: stuId, month, year, billedAmount: billed, discount: disc, paidAmount: paid,
+          paymentDate: fd.get('paymentDate'), method: fd.get('method'),
+          receiver: 'Petugas Administrasi', status, notes: fd.get('notes')
+        });
+      }
+      saveDB();
+      closeModal();
+      showToast(`Pembayaran dicatat! Status: ${status}`);
+      renderPayments(document.getElementById('main-content'));
+    }
+
+    function sendPaymentReminderWA(payId) {
+      const p = db.payments.find(item => item.id === payId);
+      const stu = db.students.find(s => s.id === p?.studentId);
+      if (!p || !stu) return;
+      const rem = Math.max(0, (p.billedAmount - p.discount) - p.paidAmount);
+      if (rem <= 0) return;
+
+      const msg = `Assalamu'alaikum warahmatullahi wabarakatuh.\nYth. Bapak/Ibu Orang Tua/Wali dari ${stu.name}.\nKami informasikan bahwa iuran ${db.settings.name} untuk bulan ${p.month} ${p.year} sebesar ${formatRupiah(rem)} masih belum tercatat pembayarannya.\nMohon konfirmasi atau melakukan pembayaran sesuai ketentuan lembaga (${db.settings.bankAccount}).\nTerima kasih atas perhatian dan kerja samanya.\nWassalamu'alaikum warahmatullahi wabarakatuh.\n${db.settings.name}.`;
+      openWhatsApp(stu.parentWhatsapp, msg);
+    }
+
+    function printReceiptModal(payId) {
+      const p = db.payments.find(item => item.id === payId);
+      const stu = db.students.find(s => s.id === p?.studentId);
+      openModal(`
+        <div class="print-area border-2 border-emerald-800 rounded-2xl p-6 space-y-3 text-xs">
+          <div class="text-center border-b-2 border-emerald-800 pb-3">
+            <h2 class="text-base font-extrabold text-emerald-900">${db.settings.name}</h2>
+            <p class="text-slate-500">${db.settings.address}</p>
+            <p class="font-bold text-amber-700 mt-1">BUKTI PEMBAYARAN SPP / IURAN</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <p><strong>No. Transaksi:</strong> ${p.receiptNo}</p>
+            <p class="text-right"><strong>Tanggal:</strong> ${p.paymentDate}</p>
+            <p><strong>Nama Siswa:</strong> ${stu?.name}</p>
+            <p class="text-right"><strong>NIS:</strong> ${stu?.nis}</p>
+            <p><strong>Periode:</strong> ${p.month} ${p.year}</p>
+            <p class="text-right"><strong>Metode:</strong> ${p.method}</p>
+          </div>
+          <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-200 space-y-1">
+            <div class="flex justify-between"><span>Tagihan:</span><span>${formatRupiah(p.billedAmount)}</span></div>
+            <div class="flex justify-between"><span>Potongan:</span><span>-${formatRupiah(p.discount)}</span></div>
+            <div class="flex justify-between font-extrabold text-sm text-emerald-900 border-t pt-1"><span>Total Dibayar:</span><span>${formatRupiah(p.paidAmount)}</span></div>
+          </div>
+          <div class="flex justify-between items-end pt-4">
+            <span class="px-3 py-1 rounded-full bg-emerald-700 text-white font-bold">${p.status}</span>
+            <div class="text-center"><p>Penerima,</p><p class="font-bold mt-6 underline">${p.receiver}</p></div>
+          </div>
+        </div>
+        <div class="no-print flex justify-end gap-2 mt-4">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border text-xs">Tutup</button>
+          <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white font-bold text-xs">🖨️ Cetak Kuitansi</button>
+        </div>
+      `);
+    }
+
+    function exportPaymentsCSV() {
+      const rows = ['No Transaksi,Siswa,Bulan,Tahun,Tagihan,Dibayar,Status'].concat(
+        db.payments.map(p => {
+          const s = db.students.find(st => st.id === p.studentId);
+          return `${p.receiptNo},"${s?.name || ''}",${p.month},${p.year},${p.billedAmount},${p.paidAmount},${p.status}`;
+        })
+      );
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Laporan_Keuangan_Bimbel_Kawan_Mengaji.csv';
+      a.click();
+      showToast('Laporan SPP berhasil diekspor ke Excel/CSV!');
+    }
+
+    // -------------------------------------------------------------------------
+    // K & L. LAPORAN CAPAIAN TERPADU & WHATSAPP CLICK-TO-CHAT ORANG TUA
+    // -------------------------------------------------------------------------
+    let reportIncludeFinance = true;
+
+    function buildWhatsAppReportText(stu, includeFin) {
+      const att = db.attendance.filter(a => a.studentId === stu.id);
+      const hadir = att.filter(a => a.status === 'Hadir').length;
+      const izin = att.filter(a => a.status === 'Izin').length;
+      const sakit = att.filter(a => a.status === 'Sakit').length;
+      const alpa = att.filter(a => a.status === 'Tanpa keterangan').length;
+
+      let msg = `Assalamu'alaikum warahmatullahi wabarakatuh.\nYth. Bapak/Ibu Orang Tua/Wali dari:\nNama Siswa: *${stu.name}* (${stu.nis})\nBerikut laporan perkembangan putra/putri Bapak/Ibu di *${db.settings.name}*.\n`;
+
+      if (stu.programs.includes('Bimbingan Belajar')) {
+        const ac = db.academic_results.find(r => r.studentId === stu.id);
+        msg += `\n📚 *PROGRAM BIMBINGAN BELAJAR*\n- Materi: ${ac ? `${ac.subject} (${ac.topic})` : 'Evaluasi rutin'}\n- Nilai: ${ac ? `${ac.evalScore}` : '-'}\n- Catatan: ${ac?.notes || 'Mengikuti pelajaran dengan baik.'}\n`;
+      }
+
+      if (stu.programs.includes('Tahfiz Juz 30')) {
+        const tuntas = JUZ_30_SURAHS.filter(s => db.tahfiz_submissions.some(sub => sub.studentId === stu.id && sub.surahNo === s.no && sub.status === 'Tuntas'));
+        const pct = Math.round((tuntas.length / 37) * 100);
+        const lastTh = db.tahfiz_submissions.find(sub => sub.studentId === stu.id && sub.surahNo >= 78);
+        msg += `\n📖 *PROGRAM TAHFIZ JUZ 30*\n- Surah yang sudah dihafal: ${tuntas.length > 0 ? tuntas.slice(0, 5).map(s => s.name).join(', ') : 'Proses hafalan awal'}\n- Capaian hafalan: ${pct}% (${tuntas.length}/37 Surah)\n- Catatan: ${lastTh?.notes || 'Semangat murajaah di rumah.'}\n`;
+      }
+
+      if (stu.programs.includes('Tahfiz Juz 29')) {
+        const tuntas29 = JUZ_29_SURAHS.filter(s => db.tahfiz_submissions.some(sub => sub.studentId === stu.id && sub.surahNo === s.no && sub.status === 'Tuntas'));
+        const pct29 = Math.round((tuntas29.length / 11) * 100);
+        const lastTh29 = db.tahfiz_submissions.find(sub => sub.studentId === stu.id && sub.surahNo >= 67 && sub.surahNo <= 77);
+        msg += `\n🕌 *PROGRAM TAHFIZ JUZ 29*\n- Surah yang sudah dihafal: ${tuntas29.length > 0 ? tuntas29.map(s => s.name).join(', ') : 'Proses hafalan awal'}\n- Capaian hafalan: ${pct29}% (${tuntas29.length}/11 Surah)\n- Catatan: ${lastTh29?.notes || 'Semangat murajaah Juz 29 di rumah.'}\n`;
+      }
+
+      if (stu.programs.includes("Kelas Iqro' 1–6")) {
+        const iq = db.iqro_progress.find(p => p.studentId === stu.id);
+        msg += `\n📗 *PROGRAM IQRO'*\n- Jilid: Jilid ${iq?.jilid || 1}\n- Halaman: Halaman ${iq?.page || 1}\n- Capaian: ${iq?.status || 'Sedang belajar'}\n- Catatan: ${iq?.notes || 'Bacaan semakin lancar.'}\n`;
+      }
+
+      if (stu.programs.includes("Kelas Tahsin Al-Qur'an")) {
+        const ts = db.tahsin_assessments.find(t => t.studentId === stu.id);
+        msg += `\n📘 *PROGRAM TAHSIN AL-QUR'AN*\n- Materi: ${ts?.aspect || 'Makhraj & Tajwid'}\n- Hasil evaluasi: ${ts ? `${ts.score} (${ts.status})` : '-'}\n- Catatan: ${ts?.notes || 'Penerapan tajwid baik.'}\n`;
+      }
+
+      msg += `\n📅 *KEHADIRAN*\n- Hadir: ${hadir}\n- Izin: ${izin}\n- Sakit: ${sakit}\n- Tanpa keterangan: ${alpa}\n`;
+
+      if (includeFin) {
+        const pay = db.payments.find(p => p.studentId === stu.id);
+        if (pay) {
+          const net = Math.max(0, pay.billedAmount - pay.discount);
+          msg += `\n💰 *INFORMASI IURAN*\n- Bulan: ${pay.month} ${pay.year}\n- Tagihan: ${formatRupiah(net)}\n- Pembayaran: ${formatRupiah(pay.paidAmount)}\n- Status: *${pay.status}*\n`;
+        }
+      }
+
+      msg += `\n📝 *CATATAN PENGAJAR:*\nAnanda menunjukkan perkembangan yang baik dan santun dalam belajar.\n\nTerima kasih atas kepercayaan Bapak/Ibu kepada ${db.settings.name}.\nSemoga anak-anak kita tumbuh menjadi generasi yang cerdas, berakhlak mulia, dan mencintai Al-Qur'an.\nWassalamu'alaikum warahmatullahi wabarakatuh.\n*${db.settings.name}*.`;
+      return msg;
+    }
+
+    function renderReports(el) {
+      const stu = db.students.find(s => s.id === selectedStudentContext) || db.students[0];
+      const waText = stu ? buildWhatsAppReportText(stu, reportIncludeFinance) : '';
+
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-800">Laporan Capaian Terpadu & WhatsApp Orang Tua</h1>
+              <p class="text-sm text-slate-500">Laporan otomatis sesuai program siswa & pengiriman langsung via WhatsApp Click-to-Chat</p>
+            </div>
+            <button onclick="window.print()" class="no-print px-4 py-2 bg-white border rounded-xl text-xs font-bold">🖨️ Cetak / Simpan PDF</button>
+          </div>
+
+          <div class="no-print bg-white p-4 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center text-xs">
+            <div class="sm:col-span-2">
+              <label class="block font-bold mb-1">Pilih Siswa</label>
+              <select onchange="selectedStudentContext=this.value; renderReports(document.getElementById('main-content'))" class="w-full px-3 py-2 rounded-xl border font-bold text-sm">
+                ${db.students.map(s => `<option value="${s.id}" ${s.id === stu?.id ? 'selected' : ''}>${s.name} (${s.nis}) — ${s.programs.join(', ')}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 p-3 rounded-xl font-bold text-emerald-900 cursor-pointer mt-4">
+                <input type="checkbox" ${reportIncludeFinance ? 'checked' : ''} onchange="reportIncludeFinance=this.checked; renderReports(document.getElementById('main-content'))" class="accent-emerald-700" />
+                <span>Sertakan Status Pembayaran SPP</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="print-area bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3 text-xs">
+              <div class="border-b-2 border-emerald-800 pb-3">
+                <h2 class="text-base font-extrabold text-emerald-900">${db.settings.name}</h2>
+                <p class="text-slate-500">${db.settings.address}</p>
+              </div>
+              <div class="bg-slate-50 p-3 rounded-xl space-y-1">
+                <p><strong>Nama Siswa:</strong> ${stu?.name} (${stu?.nis})</p>
+                <p><strong>Kelompok:</strong> Kelompok ${stu?.group} (${stu?.timeSlot})</p>
+                <p><strong>Program Diikuti:</strong> ${stu?.programs.join(', ')}</p>
+                <p><strong>WhatsApp Orang Tua:</strong> ${stu?.parentWhatsapp}</p>
+              </div>
+              <pre class="whitespace-pre-wrap font-sans text-xs text-slate-700 leading-relaxed bg-emerald-50/30 p-3.5 rounded-xl border">${waText}</pre>
+            </div>
+
+            <div class="no-print bg-emerald-950 text-white p-6 rounded-2xl shadow-lg flex flex-col justify-between space-y-4">
+              <div class="space-y-2">
+                <div class="flex justify-between items-center text-xs">
+                  <span class="px-2.5 py-1 rounded-full bg-green-500/20 text-green-300 font-bold">WhatsApp Click-to-Chat (wa.me)</span>
+                  <span class="font-mono text-emerald-300">+${formatWAPhone(stu?.parentWhatsapp)}</span>
+                </div>
+                <h3 class="font-bold text-base">Periksa & Edit Pesan Sebelum Dikirim</h3>
+                <textarea id="wa-editable-box" rows="13" class="w-full rounded-xl bg-emerald-900 border border-emerald-700 p-3.5 text-xs text-emerald-50 leading-relaxed">${waText}</textarea>
+                <p class="text-[11px] text-emerald-300">
+                  *Info Integrasi Otomatis: Pengiriman massal tanpa klik manual memerlukan konfigurasi resmi Meta WhatsApp Business Cloud API dan biaya layanan per pesan dari Meta.
+                </p>
+              </div>
+              <button onclick="openWhatsApp('${stu?.parentWhatsapp}', document.getElementById('wa-editable-box').value)" class="w-full py-3.5 bg-green-500 hover:bg-green-400 text-emerald-950 font-extrabold rounded-xl shadow-lg text-sm">
+                📲 KIRIM LAPORAN KE WHATSAPP ORANG TUA
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // M. SERTIFIKAT & PENGHARGAAN ISLAMI
+    // -------------------------------------------------------------------------
+    let selectedCertId = db.certificates[0]?.id || 'cert1';
+
+    function renderCertificates(el) {
+      const cert = db.certificates.find(c => c.id === selectedCertId) || db.certificates[0];
+      const stu = db.students.find(s => s.id === cert?.studentId);
+
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-800">Sertifikat & Penghargaan Islami</h1>
+              <p class="text-sm text-slate-500">Cetak & unduh PDF sertifikat kelulusan resmi lembaga</p>
+            </div>
+            <button onclick="window.print()" class="no-print px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-emerald-950 font-extrabold rounded-xl shadow text-xs">
+              🖨️ Cetak / Download PDF Sertifikat
+            </button>
+          </div>
+
+          <div class="no-print flex flex-wrap gap-2">
+            ${db.certificates.map(c => {
+              const s = db.students.find(st => st.id === c.studentId);
+              return `<button onclick="selectedCertId='${c.id}'; renderCertificates(document.getElementById('main-content'))" class="px-3.5 py-2 rounded-xl text-xs font-bold border ${cert?.id === c.id ? 'bg-emerald-800 text-white' : 'bg-white text-slate-700'}">${c.certNo} — ${s?.name}</button>`;
+            }).join('')}
+          </div>
+
+          ${cert ? `
+            <div class="print-area bg-white p-4 md:p-8 rounded-3xl shadow-xl border border-slate-200">
+              <div class="border-[10px] border-double border-emerald-800 p-6 md:p-12 rounded-2xl bg-gradient-to-b from-amber-50/40 via-white to-emerald-50/40 text-center space-y-5">
+                <div class="w-16 h-16 mx-auto bg-emerald-800 text-amber-400 rounded-2xl flex items-center justify-center text-3xl shadow">🏆</div>
+                <div>
+                  <p class="text-xs uppercase tracking-[0.25em] text-amber-700 font-bold">Bismillahirrahmanirrahim</p>
+                  <h2 class="text-2xl md:text-3xl font-extrabold text-emerald-950 mt-1">${db.settings.name}</h2>
+                  <p class="text-xs text-slate-500">${db.settings.address}</p>
+                </div>
+                <div>
+                  <h3 class="text-xl md:text-2xl font-extrabold text-amber-700 uppercase underline decoration-emerald-700 underline-offset-8">${cert.type}</h3>
+                  <p class="text-xs font-mono text-slate-500 mt-3">Nomor: ${cert.certNo}</p>
+                </div>
+                <p class="text-sm text-slate-700 max-w-xl mx-auto">Pimpinan ${db.settings.name} dengan bangga memberikan penghargaan dan sertifikat kelulusan kepada:</p>
+                <div>
+                  <p class="text-2xl md:text-4xl font-extrabold text-emerald-900 font-serif">${stu?.name}</p>
+                  <p class="text-xs text-slate-600 mt-1">NIS: ${stu?.nis} • TTL: ${stu?.birthPlace}, ${stu?.birthDate}</p>
+                </div>
+                <p class="text-sm text-slate-700">Telah menyelesaikan seluruh evaluasi dan dinyatakan <strong>LULUS</strong> dengan predikat <span class="px-3 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold">${cert.predicate}</span>.</p>
+                <div class="pt-8 grid grid-cols-2 gap-8 max-w-2xl mx-auto text-xs">
+                  <div><p class="text-slate-500">Penanggung Jawab Program,</p><p class="font-bold mt-12 underline">${db.settings.coordinatorName}</p></div>
+                  <div><p class="text-slate-500">Ditetapkan pada ${cert.issueDate}</p><p class="font-semibold">Pimpinan Lembaga,</p><p class="font-bold mt-10 underline">${db.settings.leaderName}</p></div>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // O & Q. PENGATURAN IDENTITAS LEMBAGA & BACKUP DATABASE
+    // -------------------------------------------------------------------------
+    function renderSettings(el) {
+      el.innerHTML = `
+        <div class="space-y-6">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-800">Pengaturan Identitas Lembaga & Pencadangan Data</h1>
+            <p class="text-sm text-slate-500">Ubah profil lembaga, pimpinan, rekening SPP, serta backup/restore database</p>
+          </div>
+
+          <form onsubmit="saveInstitutionSettings(event)" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 text-xs">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div><label class="block font-bold mb-1">Nama Resmi Lembaga</label><input name="name" value="${db.settings.name}" class="w-full px-3.5 py-2.5 rounded-xl border font-bold" /></div>
+              <div><label class="block font-bold mb-1">Tahun Pembelajaran</label><input name="academicYear" value="${db.settings.academicYear}" class="w-full px-3.5 py-2.5 rounded-xl border" /></div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div><label class="block font-bold mb-1">Nomor WhatsApp Lembaga</label><input name="whatsapp" value="${db.settings.whatsapp}" class="w-full px-3.5 py-2.5 rounded-xl border" /></div>
+              <div><label class="block font-bold mb-1">Rekening Pembayaran SPP</label><input name="bankAccount" value="${db.settings.bankAccount}" class="w-full px-3.5 py-2.5 rounded-xl border" /></div>
+            </div>
+            <div><label class="block font-bold mb-1">Alamat Lengkap Lembaga</label><input name="address" value="${db.settings.address}" class="w-full px-3.5 py-2.5 rounded-xl border" /></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div><label class="block font-bold mb-1">Nama Pimpinan</label><input name="leaderName" value="${db.settings.leaderName}" class="w-full px-3.5 py-2.5 rounded-xl border" /></div>
+              <div><label class="block font-bold mb-1">Nama Penanggung Jawab</label><input name="coordinatorName" value="${db.settings.coordinatorName}" class="w-full px-3.5 py-2.5 rounded-xl border" /></div>
+            </div>
+            <div class="flex justify-end pt-2">
+              <button type="submit" class="px-6 py-2.5 bg-emerald-700 text-white font-bold rounded-xl shadow">Simpan Pengaturan</button>
+            </div>
+          </form>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3 text-xs">
+            <h2 class="font-bold text-sm text-slate-800">Pencadangan (Backup) & Reset Database</h2>
+            <p class="text-slate-600">Semua perubahan tersimpan otomatis di browser Anda. Unduh salinan arsip JSON secara berkala untuk keamanan ekstra:</p>
+            <div class="flex flex-wrap gap-3">
+              <button onclick="downloadJSONBackup()" class="px-4 py-2.5 bg-emerald-700 text-white font-bold rounded-xl">⬇️ Download Backup (.JSON)</button>
+              <button onclick="resetAllData()" class="px-4 py-2.5 bg-rose-50 text-rose-700 border border-rose-200 font-bold rounded-xl">🔄 Reset ke Data Awal</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveInstitutionSettings(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      db.settings = {
+        ...db.settings,
+        name: fd.get('name'),
+        academicYear: fd.get('academicYear'),
+        whatsapp: fd.get('whatsapp'),
+        bankAccount: fd.get('bankAccount'),
+        address: fd.get('address'),
+        leaderName: fd.get('leaderName'),
+        coordinatorName: fd.get('coordinatorName')
+      };
+      saveDB();
+      renderSidebar();
+      showToast('Identitas lembaga berhasil diperbarui!');
+    }
+
+    function downloadJSONBackup() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Backup_Bimbel_Kawan_Mengaji_${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      showToast('File backup JSON berhasil diunduh.');
+    }
+
+    function resetAllData() {
+      localStorage.removeItem(STORAGE_KEY);
+      db = JSON.parse(JSON.stringify(DEFAULT_DB));
+      saveDB();
+      showToast('Database dikembalikan ke data awal.');
+      renderMain();
+    }
+
+    // Inisialisasi Aplikasi saat Halaman Dimuat
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSidebar();
+      renderMain();
+    });
+  </script>
+</body>
+</html>
